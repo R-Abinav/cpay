@@ -20,7 +20,7 @@ export type PolicyResult =
 
 /**
  * Order of checks: amount format -> token allow-list -> QR amount match -> balance (unknown or too
- * low = deny) -> per-payment cap -> daily cap. Any deny wins over needs_approval: an Agent Pass
+ * low = deny) -> per-payment cap -> daily cap. Any deny wins over needs_approval: a passkey
  * approval can lift a cap, never a missing balance or a mismatched QR.
  */
 export function evaluate(
@@ -82,7 +82,7 @@ function validSettings(s: unknown): s is PolicySettings {
 
 /**
  * True if going from `prev` to `next` loosens the policy (a higher cap or a new token). The UI must
- * get an Agent Pass approval before saving such a change.
+ * re-check the passkey (verifyOwner) before saving such a change.
  */
 export function settingsRaise(prev: PolicySettings, next: PolicySettings): boolean {
   const gt = (a: string, b: string) => (toBaseUnits(a, { allowZero: true }) ?? 0n) > (toBaseUnits(b, { allowZero: true }) ?? 0n);

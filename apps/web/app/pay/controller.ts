@@ -24,10 +24,7 @@ import {
   type EvidenceLine,
   type SpeakTemplate,
 } from "../../lib/zg-client.js";
-import { linkedSubHash, openApprovalWindow, runAgentPass } from "../../lib/agent-pass-client.js";
 import {
-  approvalBinding,
-  approvalCommit,
   evaluatePolicy,
   matchConfirm,
   newConfirmCode,
@@ -38,8 +35,7 @@ import {
   addressUrl,
   txUrl,
   unsupportedWhy,
-  verifyApproval,
-  type ApprovalBindingJson,
+  verifyOwner,
   type UnlockedWallet,
 } from "../../lib/wallet.js";
 import { PAY_LIMITS } from "../../lib/pay-machine.js";
@@ -67,8 +63,8 @@ export interface PayView {
   evidence: EvidenceLine[];
   /** True while the mic is open (shown on screen: the user must always know). */
   micOn: boolean;
-  /** World Agent Pass attempt in progress (url = fallback link if the window was blocked). */
-  approval: { busy: boolean; url: string | null };
+  /** Over-cap passkey check in progress. */
+  approval: { busy: boolean };
   /** "Pay privately" (Railgun) toggle: used when the private USDC balance covers the amount. */
   privateMode: boolean;
   /** This payment goes from the Railgun private balance (decided before policy). */
@@ -112,7 +108,7 @@ export class PayController {
     log: [],
     evidence: [],
     micOn: false,
-    approval: { busy: false, url: null },
+    approval: { busy: false },
     privateMode: true,
     privateSend: false,
     elapsedS: 0,
@@ -140,7 +136,7 @@ export class PayController {
   private wasUp = false;
   /** Spoken replies play one at a time, in order. */
   private voiceQ: Promise<void> = Promise.resolve();
-  /** Set only after a verified Agent Pass token for this session's exact payment. */
+  /** Set only after a passkey check for this session's exact payment. */
   private approvedFor: { to: string; amount: string; token: string } | null = null;
   /** Decided before policy: this payment goes from the Railgun private balance. */
   private sendPrivate = false;
@@ -666,8 +662,8 @@ export class PayController {
     if (next.s === "NEEDS_APPROVAL") {
       this.oled(oledStates.approveOnPhone());
       void this.say("needApproval", { amount: next.intent.amount, token: next.intent.token });
-      this.log("over a cap: tap “Approve with World” on the phone (World Agent Pass)");
-      return; // approveWithWorld() (a tap) takes over
+      this.log("over a cap: tap “Approve with passkey” on the phone");
+      return; // approveWithPasskey() (a tap) takes over
     }
     if (next.s === "POLICY") return this.runConfirm(g);
   }
@@ -700,64 +696,42 @@ export class PayController {
     return undefined;
   }
 
-  // ------------------------------------------------------------ AGENT PASS (over a cap)
+  // ------------------------------------------------------------ PASSKEY CHECK (over a cap)
   /**
-   * Tap "Approve with World" (a user gesture, so the World window may open). Binding = exactly this
-   * payment {fresh sessionId, amount (base units), token, to}; the signed token is verified on this phone
-   * (signature, binding, linked World account, expiry, unused jti) before the flow continues to confirm.
+   * Tap "Approve with passkey" (a user gesture, so the browser may show the passkey prompt). The phone asks for
+   * this wallet's passkey again and checks it re-derives the same agent wallet: only the owner, holding the
+   * phone right now, can send over a cap. Nothing leaves the phone. The approval covers exactly this payment.
    */
-  approveWithWorld(): void {
+  approveWithPasskey(): void {
     const st = this.view.state;
     // A plain address, or a verified one-time address (private recipients reach policy only after QUOTE).
     const to = st.s === "NEEDS_APPROVAL" ? payTo(st.recipient) : "";
     if (st.s !== "NEEDS_APPROVAL" || this.view.approval.busy || !to) return;
-    const win = openApprovalWindow();
     const g = this.gen;
-    void this.guarded(g, () => this.runApproval(g, st.intent, to, win));
+    void this.guarded(g, () => this.runApproval(g, st.intent, to));
   }
 
-  private async runApproval(g: number, intent: { amount: string; token: string }, to: string, win: Window | null): Promise<void> {
-    this.set({ approval: { busy: true, url: null } });
+  private async runApproval(g: number, intent: { amount: string; token: string }, to: string): Promise<void> {
+    this.set({ approval: { busy: true } });
     try {
-      const subHash = await linkedSubHash();
-      if (!this.live(g)) return void win?.close();
-      if (!subHash) {
-        win?.close();
-        this.dispatch({ t: "APPROVAL_RESULT", approved: false, reason: "World not linked: Settings → Link World" });
-        return;
-      }
-      let binding: ApprovalBindingJson;
+      const wallet = this.getWallet();
+      if (!wallet) return void this.dispatch({ t: "FAIL", reason: "Wallet locked" });
+      this.log("over a cap: asking for your passkey on this phone");
       try {
-        binding = approvalBinding({ sessionId: crypto.randomUUID(), amount: intent.amount, token: intent.token, to });
+        await verifyOwner(wallet);
       } catch (e) {
-        win?.close();
-        return void this.dispatch({ t: "FAIL", reason: errText(e) });
-      }
-      this.log("Agent Pass: waiting for approval in World");
-      // Only the salted commitment leaves the phone; binding + salt stay here for the token check.
-      const { salt, bindingCommit } = approvalCommit(binding);
-      const r = await runAgentPass(
-        { mode: "approve", bindingCommit, subHash },
-        { win, signal: this.abort?.signal, onUrl: (url) => this.set({ approval: { busy: true, url } }) },
-      );
-      if (!this.live(g)) return;
-      if (!r.approved || r.mode !== "approve") {
-        const reason = r.approved ? "unexpected result" : r.reason;
-        this.log(`Agent Pass: not approved (${reason})`);
+        if (!this.live(g)) return;
+        const reason = errText(e);
+        this.log(`passkey check: not approved (${reason})`);
         return void this.dispatch({ t: "APPROVAL_RESULT", approved: false, reason });
       }
-      const bad = await verifyApproval(r.token, binding, salt, subHash);
       if (!this.live(g)) return;
-      if (bad) {
-        this.log(`Agent Pass: token rejected on this phone (${bad})`);
-        return void this.dispatch({ t: "APPROVAL_RESULT", approved: false, reason: `token ${bad}` });
-      }
-      this.approvedFor = { to: binding.to.toLowerCase(), amount: intent.amount, token: intent.token };
-      this.log("Agent Pass: approved · token verified on this phone (single use)");
+      this.approvedFor = { to: to.toLowerCase(), amount: intent.amount, token: intent.token };
+      this.log("passkey check: approved (this payment only)");
       const next = this.dispatch({ t: "APPROVAL_RESULT", approved: true });
       if (next.s === "POLICY") await this.runConfirm(g);
     } finally {
-      this.set({ approval: { busy: false, url: null } });
+      this.set({ approval: { busy: false } });
     }
   }
 
@@ -860,7 +834,7 @@ export class PayController {
     this.startPayClock();
     const wallet = this.getWallet();
     if (!wallet || !to) return void this.dispatch({ t: "FAIL", reason: "Wallet locked" });
-    // Belt and braces: an over-cap payment must be exactly the one World approved.
+    // Belt and braces: an over-cap payment must be exactly the one the passkey check approved.
     const a = this.approvedFor;
     if (a && (a.to !== to.toLowerCase() || a.amount !== amount || a.token !== token)) {
       return void this.dispatch({ t: "FAIL", reason: "Payment differs from the approved one" });

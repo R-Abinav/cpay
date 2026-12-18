@@ -1,5 +1,5 @@
 "use client";
-// Wallet tab: "Your setup", one row per piece (passkey wallet, World ID, face pay, glasses, funds, Agent Pass) with a
+// Wallet tab: "Your setup", one row per piece (passkey wallet, World ID, face pay, glasses, funds) with a
 // tick or the one action that finishes it. Everything is read on this phone (vault, hub status, the balance the page
 // already has); nothing is sent anywhere. World ID and face enrolment open in a sheet so nobody has to hunt for them.
 import Link from "next/link";
@@ -28,14 +28,12 @@ const QUIET = "inline-flex min-h-9 shrink-0 items-center px-2 text-xs text-neutr
 
 export function SetupChecklist({ funded }: { funded: boolean | null }) {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
-  const [linked, setLinked] = useState<boolean | null>(null);
   const [template, setTemplate] = useStoredTemplate();
   const hub = useHubStatus();
   const [sheet, setSheet] = useState<Sheet>(null);
 
   const load = useCallback(() => {
     vaultGet<Card>(VAULT.card).then(setCard, () => setCard(null));
-    vaultGet<string>(VAULT.worldSubHash).then((v) => setLinked(!!v), () => setLinked(false));
   }, []);
   useEffect(load, [load]);
 
@@ -87,18 +85,6 @@ export function SetupChecklist({ funded }: { funded: boolean | null }) {
         <a href="#topup" className={ACTION}>
           Top up
         </a>
-      ),
-    },
-    {
-      id: "agentpass",
-      label: "Agent Pass linked",
-      optional: true,
-      done: linked,
-      sub: "For payments over your limit",
-      action: (
-        <Link href="/settings" className={ACTION}>
-          Link
-        </Link>
       ),
     },
   ];

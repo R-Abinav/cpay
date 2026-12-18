@@ -180,17 +180,12 @@ export function PayActions({ view, ctrl, canScan = true }: { view: PayView; ctrl
       {st.s === "NEEDS_APPROVAL" && (
         <div className="space-y-1">
           <button
-            onClick={() => ctrl.approveWithWorld()}
+            onClick={() => ctrl.approveWithPasskey()}
             disabled={view.approval.busy}
             className="min-h-16 w-full rounded-2xl bg-white px-5 text-lg font-semibold text-black disabled:opacity-50"
           >
-            {view.approval.busy ? "Waiting for World…" : "Approve with World"}
+            {view.approval.busy ? "Waiting for your passkey…" : "Approve with passkey"}
           </button>
-          {view.approval.url && (
-            <a href={view.approval.url} target="_blank" rel="noreferrer noopener" className="block min-h-11 py-2 text-center text-sm text-neutral-400 underline">
-              Window didn&apos;t open? Continue in World
-            </a>
-          )}
         </div>
       )}
       {showScan && (

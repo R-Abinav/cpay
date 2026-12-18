@@ -85,7 +85,7 @@ export type PayEvent =
   | { t: "AMOUNT_REFUSED" }
   | { t: "BRAIN_OFFLINE"; detail: string }
   | { t: "POLICY"; decision: Decision; reason?: string }
-  /** World Agent Pass finished; approved only after the phone verified the signed token for this payment. */
+  /** Over-cap passkey check finished; approved only if this wallet's passkey answered for this payment. */
   | { t: "APPROVAL_RESULT"; approved: boolean; reason?: string }
   | { t: "CONFIRM_START"; code: number; now: number }
   | { t: "CONFIRM_RECORDED" }

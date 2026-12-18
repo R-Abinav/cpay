@@ -109,36 +109,6 @@ export const PayOk = z.object({
 });
 export type PayOk = z.infer<typeof PayOk>;
 
-// ---- /api/agent-pass ----
-export const SubHash = z.string().regex(/^[0-9a-f]{64}$/, "expected hex sha256");
-/**
- * Salted sha256 commitment to the payment an approval unlocks (@cpay/wallet approvalBindingCommit).
- * The binding {sessionId, amount, token, to} and the salt stay on the phone; the server sees only this.
- */
-export const BindingCommit = z.string().regex(/^[0-9a-f]{64}$/, "expected hex sha256");
-/** POST /api/agent-pass/start body: link once (Settings), or approve one over-cap payment. */
-export const AgentPassStartBody = z.discriminatedUnion("mode", [
-  z.strictObject({ mode: z.literal("link") }),
-  z.strictObject({ mode: z.literal("approve"), bindingCommit: BindingCommit, subHash: SubHash }),
-]);
-export type AgentPassStartBody = z.infer<typeof AgentPassStartBody>;
-export const AgentPassAttempt = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
-export const AgentPassStartOk = z.object({ ok: z.literal(true), url: z.string().url(), attempt: AgentPassAttempt });
-export const AgentPassStartResponse = z.union([AgentPassStartOk, ApiFailure]);
-/** POST /api/agent-pass/status body. The attempt id never goes in a URL (access logs). */
-export const AgentPassStatusBody = z.strictObject({ attempt: AgentPassAttempt, action: z.enum(["poll", "cancel"]) });
-/** POST /api/agent-pass/status {action:"poll"}: pending, then the final result exactly once. */
-export const AgentPassStatus = z.object({
-  ok: z.literal(true),
-  state: z.enum(["none", "pending", "done"]),
-  approved: z.boolean().optional(),
-  reason: z.string().optional(),
-  mode: z.enum(["link", "approve"]).optional(),
-  subHash: SubHash.optional(),
-  token: z.string().max(4096).optional(),
-});
-export type AgentPassStatus = z.infer<typeof AgentPassStatus>;
-
 // ---- /api/status ----
 export const StatusResponse = z.object({ deps: z.array(DependencyStatus) });
 

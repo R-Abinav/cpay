@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { PairingCode } from "@cpay/glasses-kit/hub";
 import { GlassesPill, Page } from "../../components/app-shell.js";
 import { FaceEnrol, useStoredTemplate } from "../../components/face-enrol.js";
-import { WorldLink } from "../../components/world-link.js";
 import { DeleteAccount } from "../../components/delete-account.js";
 import { cleanPairCode, getHub, glassesState, GLASSES_TEXT } from "../../lib/hub-client.js";
 import { askEnabled, setAskEnabled } from "../../lib/ask-pay.js";
@@ -16,7 +15,6 @@ export default function SettingsPage() {
     <Page>
       <Glasses />
       <Caps />
-      <WorldLink />
       <Face />
       <DeleteAccount />
     </Page>
@@ -157,7 +155,7 @@ function Caps() {
   return (
     <section className="border-t border-neutral-900 pt-6">
       <h2 className="text-base font-semibold">Agent limits</h2>
-      <p className="mt-1 text-sm text-neutral-400">Over a limit, World Agent Pass checks it&apos;s really you. Stored on this phone.</p>
+      <p className="mt-1 text-sm text-neutral-400">Over a limit, your passkey checks it&apos;s really you. Raising a limit asks for it too. Stored on this phone.</p>
       {err && <p className="mt-3 text-sm text-red-300">Wallet settings unavailable: {err}</p>}
       {s && (
         <form

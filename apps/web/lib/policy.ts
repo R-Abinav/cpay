@@ -2,7 +2,7 @@
 // The LLM never reaches this code; it only proposes {amount, token}, which arrive here already validated.
 //
 //   deny            token not allowed, non-positive amount, balance/gas too low or unknown (fail closed)
-//   needs_approval  over the per-payment cap or past the daily cap -> single-use World Agent Pass
+//   needs_approval  over the per-payment cap or past the daily cap -> passkey check for this one payment
 //   allow           everything else
 // The wallet balance is the hard ceiling: an approval never overrides a deny.
 
@@ -33,7 +33,7 @@ export interface PolicyInput {
 export interface PolicyCheck {
   id: "amount" | "token" | "payment_cap" | "daily_cap" | "token_balance" | "eth_balance";
   ok: boolean;
-  /** true when failing this check needs an Agent Pass approval rather than denying */
+  /** true when failing this check needs a passkey approval rather than denying */
   approvable: boolean;
   detail: string;
 }

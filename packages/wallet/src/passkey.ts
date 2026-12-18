@@ -237,6 +237,26 @@ export async function unlock(opts: { rpId: string }): Promise<WalletHandle> {
 }
 
 /**
+ * Over a spend cap (or before loosening the caps): ask this wallet's passkey again, with user verification,
+ * and check that it re-derives the SAME agent wallet. Proves the owner is holding the phone right now.
+ * Runs on the phone only: nothing is sent anywhere, and the current session is left as it is. Throws when the
+ * prompt is cancelled or a different passkey answers. A local-mode wallet has no passkey to ask, so it throws.
+ */
+export async function verifyOwner(opts: { rpId: string; address: string }): Promise<void> {
+  const mode = await walletMode();
+  if (mode !== "passkey") throw new Error("wallet: this wallet has no passkey to check (local mode): lower the payment or your limit");
+  const id = await kvGet<string>(K_CRED);
+  if (!id) throw new Error("wallet: credential ID missing");
+  const root = await prfRoot(opts.rpId, unb64u(id));
+  if (!root) throw new Error("wallet: this passkey returned no PRF output");
+  const keys = deriveKeys(root);
+  root.fill(0);
+  const address = privateKeyToAccount(keys.agentPrivateKey).address;
+  for (const v of Object.values(keys)) if (v instanceof Uint8Array) v.fill(0);
+  if (address.toLowerCase() !== opts.address.toLowerCase()) throw new Error("wallet: a different passkey answered");
+}
+
+/**
  * Restore a passkey wallet on this device after its local storage was lost (cleared site data, a new
  * browser or home-screen app on the same domain). Asks for any CPay passkey of this domain (discoverable,
  * no credential list), evaluates PRF with the same salt, so the SAME keys come back. Stores only the

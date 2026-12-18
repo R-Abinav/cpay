@@ -92,7 +92,7 @@ export function txUrl(cfg: ChainConfig, txHash: `0x${string}`): string {
 /**
  * USDC transfer from the agent wallet to a public address. Signed on the device, sent over the
  * configured RPC, waits for the receipt. Throws on a wrong chain, a bad input or a reverted tx.
- * Policy (caps, balance, Agent Pass, spoken confirm) must already have passed.
+ * Policy (caps, balance, passkey check over a cap, spoken confirm) must already have passed.
  */
 export async function payDirect(
   cfg: ChainConfig,
