@@ -124,8 +124,8 @@ if (audio) {
 const intent = await step("intent", () => zg.parseIntent(transcript));
 if (intent) dump("intent result", intent.refused ? { refused: true, reason: intent.reason } : intent.intent);
 
-// --- summary, ready to paste into EVIDENCE.md ------------------------------------------------------
-hr("summary (paste into packages/zerog/EVIDENCE.md)");
+// --- summary ----------------------------------------------------------------------------------------
+hr("summary");
 for (const e of results) {
   const tv = e.receipt?.teeVerified;
   console.log(

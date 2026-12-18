@@ -142,3 +142,11 @@ Rejected for payments:
 - The confirm templates say "Say confirm and the code on your display." The code is shown only on the OLED (invariant 7). `/api/speak` rejects a `code` field.
 - TTS evidence is recorded honestly as `standard` / `standard_no_tee`. Voice stays best-effort: OLED + screen are authoritative.
 - Rejected: TTS on the private key (no provider); speaking the code (a standard-mode provider would see it, and a bystander would hear it); on-device TTS (no time; roadmap).
+
+## 15. Drop hackathon-only sponsor pieces (decided 18 Dec 2026) — current
+- **Removed:** 0G Storage episode logs, the `zg_evidence` table with `/api/evidence` and the Evidence page, the 0G receipt-signature checker, and World Agent Pass.
+- Why: each was added to meet an ETHGlobal Mumbai prize requirement, not because the product needs it. The episode log was never read back (the app had already stopped uploading it), the evidence table was proof for judges, and Agent Pass sent the user through a third-party sign-in for something the phone can check itself.
+- **Over a cap, the phone now asks for the wallet's passkey again** (`verifyOwner` in `packages/wallet`): user verification, PRF, re-derive the keys, and require the same agent wallet. Raising a cap asks too. Nothing leaves the phone, no server keeps state, and a stolen unlocked phone still can't pay over a cap without the device unlock. A local-mode wallet (no PRF passkey) can't approve over-cap payments; lower the amount or the cap instead.
+- 0G calls still log one line with the request ID (IDs only) and store nothing. With `zg_evidence` gone, the web app has no database at all; Supabase keeps only `nullifiers` and `glasses_units`.
+- Kept: World ID + BBS cards (the relay and every CPay QR / face proof depend on them) and the 0G router for voice. Replacing either changes how the product works, so it is a separate decision.
+- Rejected: keeping Agent Pass as an option (two approval paths to maintain and review for one job).

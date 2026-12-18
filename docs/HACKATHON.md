@@ -1,5 +1,7 @@
 # Winning ETHGlobal Mumbai: rules, judging, demo, pitch
 
+> **Historical (ETHGlobal Mumbai, Nov 2026).** Some features below (0G Storage episodes, the Evidence page, World Agent Pass) were removed later; see `docs/DECISIONS.md` §15.
+
 ## Hard rules (ETHGlobal Mumbai)
 - **Submission deadline: Sat 7 Nov 2026, 09:00 IST.** Late submissions aren't accepted. **Our internal deadline: Fri 6 Nov, 23:59 IST, fully submitted.**
 - **Partner prizes: select up to 3.** Several tracks from one partner count as one selection.

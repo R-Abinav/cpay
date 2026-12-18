@@ -1,5 +1,7 @@
 # Team plan
 
+> **Historical (ETHGlobal Mumbai, Nov 2026).** Since then 0G Storage episodes, the `zg_evidence` table and World Agent Pass were removed; see `docs/DECISIONS.md` §15.
+
 Two humans, each running Claude Code (with parallel agents if useful). **Our deadline: Fri 6 Nov, 23:59 IST, fully submitted.**
 
 > **Fri 6 Nov, early morning:** the teammate finished Stage 1 (`/stage1`: QR image upload → 0G intent → server agent wallet pays on Base Sepolia) and is away. Abinav runs every area with Claude Code agents on `abinav-hardware` until the teammate is back. Stage 1 proved 0G + Base Sepolia + USDC; its **server key** and **0G fallback** must go (rows below).
@@ -21,7 +23,7 @@ Change these only in their own commit, and message the other person first.
 |---|---|---|---|
 | Hub ⇄ phone WebSocket messages (pairing, buttons, frames, OLED, stream, ticket) | Abinav | teammate (`apps/web`) | `packages/glasses-kit/hub/src/messages.ts` (zod, browser-safe) + `oledStates` helpers |
 | Hub ticket format (checked by `/api/intent`) | Abinav | teammate | `packages/glasses-kit/hub/src/ticket.ts` (`verifyTicket(token, secret)`) |
-| `@cpay/zerog` API (transcribe, parseIntent, speak, replyText, evidence sink, encryptEpisode, uploadEpisode) | Abinav | teammate (API routes, PWA) | `packages/zerog/src/index.ts` |
+| `@cpay/zerog` API (transcribe, parseIntent, speak, replyText) | Abinav | teammate (API routes, PWA) | `packages/zerog/src/index.ts` |
 | Relay wire + `bindingDigest` + QR probe | teammate | both | `packages/protocol/src/*` |
 
 ## Where the code is today (merged on `abinav-hardware`, 208 tests green)

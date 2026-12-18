@@ -2,14 +2,14 @@
 
 ```
 phone (PWA) ──https──> Vercel  apps/web  (pages + /api/intent /api/speak /api/transcribe /api/bundler
-     │                                    /api/agent-pass/* /api/episode /api/evidence /api/status)
+     │                                    /api/bundler /api/status)
      │
      ├──wss──> hub.<domain>       ┐
      ├──wss──> relay.<domain>     │  EC2: Caddy (Let's Encrypt, ports 80/443 only)
      ├──https─> issuer.<domain>   │       -> hub:8790, relay:8787, issuer:8788 (Docker network only)
      └──https─> artifacts.<domain>┘       -> /srv/railgun-artifacts (static, CORS = the Vercel origin)
 glasses ──wss──> hub.<domain>/device
-Supabase Postgres: hub (glasses_units), issuer (nullifiers), web (zg_evidence)
+Supabase Postgres: hub (glasses_units), issuer (nullifiers). The web app has no database.
 ```
 
 Why the Railgun circuits live on EC2, not Vercel: they are ~225 MB (81 files, largest 27 MB), more than
@@ -51,7 +51,7 @@ Vercel limits checked against our routes:
 
 | Limit | Vercel | Ours |
 |---|---|---|
-| Function request/response body | 4.5 MB (https://vercel.com/docs/functions/limitations#request-body-size) | audio <= 1 MiB (`MAX_AUDIO_BYTES`), episode <= 96 KiB, bundler <= 128 KiB |
+| Function request/response body | 4.5 MB (https://vercel.com/docs/functions/limitations#request-body-size) | audio <= 1 MiB (`MAX_AUDIO_BYTES`), bundler <= 128 KiB |
 | Function duration | 300 s default (Hobby max 300 s) | 0G <= 45 s |
 | Function bundle | 250 MB uncompressed | Prisma engine + client traced in (`outputFileTracingIncludes`), circuits not in the bundle |
 | Static upload | 100 MB Hobby / 1 GB Pro | ~29 MB public/ (models, ORT, Kohaku WASM) |
@@ -188,7 +188,7 @@ global.
 - [ ] Caddy: no `log` directive in any site (no access logs); the default logger excludes `http.log.access`, `http.log.error`, `http.stdlib` (these carry client IPs / headers). `docker compose logs caddy` shows only startup + certificate lines.
 - [ ] Hub / relay / issuer logs: `docker compose logs hub relay issuer` show only `listening`, `store=postgres`, and issuer `METHOD /path STATUS` lines. No bodies, IPs, user agents or wallet addresses.
 - [ ] Docker log rotation on (10 MB x 3 per container, `json-file`).
-- [ ] Only the listed tables exist in Supabase: `nullifiers`, `glasses_units`, `zg_evidence`.
+- [ ] Only the listed tables exist in Supabase: `nullifiers`, `glasses_units` (drop the old `zg_evidence` table if it is still there).
 - [ ] Secrets only in `deploy/.env` (mode 600, gitignored) and Vercel env vars. None in the image (`Dockerfile.dockerignore` drops every `.env`), none in `NEXT_PUBLIC_*`.
 - [ ] Each container gets only its own variables (`environment:` lists in `docker-compose.yml`).
 - [ ] `NODE_ENV=production` on hub / relay / issuer (set by compose) and on Vercel (automatic): 0G routes refuse calls without a hub ticket; issuer refuses to run without Postgres.

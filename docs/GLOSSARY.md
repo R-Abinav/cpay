@@ -4,7 +4,7 @@
 - **IDKit**: World's SDK for requesting a World ID proof in an app. Version 4 needs an RP signature from our backend.
 - **Nullifier**: an anonymous "already used" stamp derived from (person, app, action). The same person + action always gives the same value, so we can reject a second enrolment without knowing who it is. Different apps see different values.
 - **Signal**: data bound into a World ID proof. We use `hash(BBS commitment)` so the proof only works for that credential request.
-- **Agent Pass**: World's OIDC "step-up" login. We use it as a fresh human approval before an agent spends above its cap.
+- **Passkey check (over a cap)**: before the agent spends above a cap, or before a cap is raised, the phone asks for the wallet's passkey again (user verification) and checks it re-derives the same agent wallet (`verifyOwner`). On the phone only; nothing is sent.
 - **Issuer**: our small server. It verifies World proofs, stores nullifiers, and signs BBS cards. It has no role in payments. If it's down, existing cards still work; new users can't enrol.
 - **BBS credential ("card")**: a signature over several fields (`s` hidden, tier, epoch). From it, the holder makes fresh zero-knowledge proofs that reveal only chosen fields; two proofs can't be linked. **Blind issuance**: the issuer signs a commitment to `s` without seeing `s`, so it can't impersonate the holder.
 - **Presentation header**: data a BBS proof is bound to. For us it's the binding digest.
@@ -14,25 +14,23 @@
 - **Railgun / 0zk**: a shielded pool. Transfers between 0zk addresses hide sender, recipient, amount and token. We use it through **Kohaku**, the EF's privacy SDK.
 - **Anon-RPC**: EF tool that anonymises a wallet's or app's RPC reads, so the provider can't link our address lookups to us.
 - **CROPS**: the EF's values checklist: Censorship-resistant, Open source, Private, Secure. It's a README section and a prize, not code.
-- **0G Private Computer (PC)**: 0G's OpenAI-compatible inference router. In `private` trust mode it runs in a TEE with end-to-end encryption and zero retention, and it returns request IDs and receipts.
-- **0G Storage**: decentralised storage. We put encrypted episode logs there; each upload gives a root hash.
+- **0G Private Computer (PC)**: 0G's OpenAI-compatible inference router. In `private` trust mode it runs in a TEE with end-to-end encryption and zero retention, and it returns a request ID per call.
 - **Safe-stop**: if 0G is unreachable, payments pause visibly. There's never a fallback that makes decisions.
 - **Relay**: a dumb WebSocket router for sealed messages between phones. It stores nothing.
 - **Probe / claim**: the payer's sealed "is this you?" sent to nearby phones / the matching phone's sealed answer (proof + destination).
 - **Lite / Full mode**: Lite is a stealth address (hides the recipient). Full is Railgun (hides payer, recipient and amount).
-- **Agent runtime**: the payer-side Next.js route handlers (`app/api/*`) that call 0G, enforce the policy, check Agent Pass and sign with the agent wallet.
-- **Spend cap**: per-payment and daily limits enforced by the agent runtime. Anything over needs a fresh World Agent Pass approval.
+- **Agent runtime**: the payer-side Next.js route handlers (`app/api/*`) that call 0G (payments are signed on the phone, not here).
+- **Spend cap**: per-payment and daily limits enforced by the agent runtime. Anything over needs a passkey check on the phone.
 - **Tap to scan**: the user taps Scan on the phone; the glasses camera streams until a QR is read (max 30 s). The mic then records the amount until silence. No always-on listening, no wake word.
 - **Confirm code**: a random 2-digit number shown only on the wearer's OLED for each payment. Saying "confirm" + the code approves; checked by code on the phone, never by an LLM.
 - **Template reply**: the fixed sentences the agent speaks (via 0G TTS), filled with validated numbers. Never LLM free text.
 - **Passkey / PRF**: a passkey is a WebAuthn login key kept by the phone's platform (synced via iCloud/Google). Its PRF extension returns a secret that only that passkey can produce; we derive every wallet key from it on the device.
-- **Agent wallet**: each user's own small-budget Base Sepolia EOA, derived from their passkey, that the voice agent pays from. The balance is the most it can ever spend.
+- **Agent wallet**: each user's own small-budget Ethereum Sepolia EOA, derived from their passkey, that the voice agent pays from. The balance is the most it can ever spend.
 - **Glasses unit**: the ESP32-CAM (camera + OLED), provisioned with one `unit_id` + `unit_secret`.
 - **Hub**: our server (`cpay-hub`) where glasses and phones meet. It pairs a unit to a phone and forwards frames and OLED text between them, storing nothing but the pairing hashes.
 - **Pairing code**: the 6-character code on the OLED that links a unit to a phone (single use, 5 min).
 - **Hub ticket**: a short-lived token the hub gives a paired phone; `/api/intent` requires it before spending our 0G credits.
 - **CPay QR**: `cpay:1:<peerId>.<pub>` on the Receive tab. Scanning it makes the recipient's phone answer with a fresh one-time address + a World-verified-human proof.
 - **Plain QR**: a public address or EIP-681 link. Paid directly; not verified, not private.
-- **Approval token**: Ed25519-signed, single-use token from our server after a successful World Agent Pass, bound to a salted commitment of `{sessionId, amount, token, to}` (`bindingCommit`; salt and payment stay on the phone, the server never sees them) and the user's World `sub` hash.
-- **Evidence (0G)**: a record of one 0G call: request ID, receipt, model, status. Stored in `zg_evidence` and shown on `/evidence`.
+- **Evidence (0G)**: the in-memory record of one 0G call (request ID, model, status). Logged as one line, never stored.
 - **Supabase**: hosted Postgres; we use it only as a database, from servers only.
