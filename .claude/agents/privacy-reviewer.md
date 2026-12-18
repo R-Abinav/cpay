@@ -10,17 +10,17 @@ Review the given diff (default: `git diff main...HEAD`) and check:
 
 1. **User keys on a server**: any user key, root secret, PRF output or seed in server code, env vars, logs, network calls or LLM prompts. Any server code that signs a user payment.
 2. **Identity → wallet mapping**: anything that stores or logs a World ID, `sub`, nullifier, face, pairing token or unit id next to a wallet address or payment.
-3. **Server storage beyond the three tables** (`nullifiers`, `glasses_units`, `zg_evidence`): new tables/columns, timestamps that aren't needed, wallet addresses, payment data, IPs, user agents, request bodies.
+3. **Server storage beyond the two tables** (`nullifiers`, `glasses_units`), or any database use in `apps/web`: new tables/columns, timestamps that aren't needed, wallet addresses, payment data, IPs, user agents, request bodies.
 4. **Pass-through leaks**: the hub persisting or logging frames/text; the relay logging payloads; `/api/intent`/`/api/speak` logging or storing audio/transcripts/intent text.
 5. **Payer learns too much**: anything stable about a CPay recipient (meta-address, main wallet, name).
 6. **Binding**: a CPay/face payment without a verified proof bound to `bindingDigest`.
 7. **AI holds keys, decides or picks a destination**: LLM output reaching the destination, the policy result or a key.
 8. **Private-by-default**: Receive defaulting to the public QR; the camera running without a tap on Scan, after a QR is read, or beyond 30 s (+3 s re-aim); the mic running outside the amount recording (≤8 s) or the 5 s confirm window; any always-on listening; a confirm accepted without the exact one-time code, or decided by an LLM.
-9. **Mocks/fallbacks in the demo path**: fake 0G answers, proofs or payments outside tests; a fallback that guesses intent.
+9. **Mocks/fallbacks in the real path**: fake 0G answers, proofs or payments outside tests; a fallback that guesses intent.
 10. **Trackers/CDNs**: analytics, third-party scripts/fonts/models; Supabase SDK or keys in the browser.
 11. **Secrets**: keys in code, secrets in `NEXT_PUBLIC_*`, `.env` committed.
 12. **Agent Pass**: approvals not single-use, not bound to `{sessionId, amount, token, to}`, or not checked against the linked `sub` hash; anything persisted server-side.
-13. **0G evidence**: a 0G call whose request ID/receipt isn't recorded (log line + `zg_evidence`), or evidence containing audio, transcript, intent text, addresses, IPs or ticket IDs.
+13. **0G log lines**: a 0G log line or response containing audio, transcript, intent text, addresses, IPs or ticket IDs.
 14. **TTS input**: anything other than fixed `replyText` templates sent to `/audio/speech`.
 
 Output a table: `severity (block/fix/note) | invariant # | file:line | issue | suggested fix (owner)`. If clean, say so explicitly, with what you checked.

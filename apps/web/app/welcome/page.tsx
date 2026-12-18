@@ -41,7 +41,6 @@ const CARDS: { tag: string; title: string; lines: string[] }[] = [
     lines: [
       "Speech-to-text, the payment intent and spoken amounts run on 0G in private mode.",
       "The AI only proposes an amount. It never holds keys, picks a recipient or decides.",
-      "Every 0G call leaves a request ID and receipt you can check on the Evidence page.",
     ],
   },
   {

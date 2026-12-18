@@ -51,9 +51,6 @@ export interface RunView {
   verified?: { tier: string; epoch: string };
   destination?: string;
   pay?: PayOk;
-  rootHash?: string;
-  storageTxHash?: string;
-  episodeError?: string;
   evidence: EvidenceRecord[];
   voiceNote?: string;
   dependency?: { id: DependencyId; detail: string };

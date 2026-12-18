@@ -6,19 +6,18 @@ The design rule behind everything here: **servers hold nothing that identifies a
 
 | Component | Runs on | Holds | Never holds |
 |---|---|---|---|
-| **PWA wallet** (`apps/web`) | every user's phone (installable) | passkey-derived keys (agent wallet, stealth, BBS holder secret, episode key), BBS card, policy settings + spent-today ledger, one-time addresses handed out (no payment history kept) | anything about other people |
+| **PWA wallet** (`apps/web`) | every user's phone (installable) | passkey-derived keys (agent wallet, stealth, BBS holder secret, Railgun seed), BBS card, policy settings + spent-today ledger, one-time addresses handed out (no payment history kept) | anything about other people |
 | Glasses (one ESP32-CAM driving the OLED; a DevKit only supplies USB power) | the payer's head | camera, OLED; a unit ID + unit secret. **No buttons** | identities, wallet keys |
 | Earbuds | the payer's ears, paired to **their phone** | mic + speaker | anything |
 | **Glasses hub** (`packages/glasses-kit` hub, EC2 container behind Caddy) | our server | live sockets for glasses + phones; `glasses_units` rows | frames (memory only, dropped), keys, wallets |
 | **Relay** (`apps/relay`, EC2 container behind Caddy) | our server (anyone can run one) | per-connection ephemeral pubkeys, ciphertext in flight | everything else |
 | **Issuer** (`apps/issuer`, EC2 container behind Caddy) | our server | World RP signing key, BBS issuer secret key, `nullifiers` rows | faces, wallets, payments, IPs |
-| **Web API** (`apps/web/app/api/*`, Vercel) | our server | 0G router key, 0G Storage key, Agent Pass client secret + approval signing key, `zg_evidence` rows | user keys, audio/text after the request ends, payment data |
+| **Web API** (`apps/web/app/api/*`, Vercel) | our server | 0G router key, Agent Pass client secret + approval signing key, Pimlico key. No database | user keys, audio/text after the request ends, payment data |
 | Supabase (Postgres) | managed | the three tables in `CLAUDE.md` invariant 3 | anything else |
 | Vercel (hosts the PWA + `/api/*`) | platform | every page and `/api/*` request's IP, user agent, path and timing, in **Vercel's own request logs, which we can't turn off**. Request bodies (audio, UserOps) pass through in memory; our code logs none of them. **Disclose** | keys, wallets |
 | AWS EC2 (hub, relay, issuer, Railgun artifacts behind Caddy) | platform | network metadata at the AWS level (VPC flow logs are off; we enable none). Caddy keeps **no access or error logs** (no IPs, no user agents) | keys, wallets, frames after forwarding |
 | 0G router (Private Computer) | 0G | speech-to-text + intent in **private** mode (TEE, zero retention); TTS of template text | keys, faces |
-| 0G Storage | 0G | episode logs **encrypted on the phone** | plaintext |
-| Base Sepolia (chain 84532) | chain | USDC transfers | links to identities (beyond what addresses reveal) |
+| Ethereum Sepolia (chain 11155111) | chain | USDC transfers | links to identities (beyond what addresses reveal) |
 
 ## (0) Onboarding, once per person (~60 s)
 
@@ -32,14 +31,13 @@ The design rule behind everything here: **servers hold nothing that identifies a
    - `cpay/v1/agent-wallet` → secp256k1 private key → the **agent wallet** (a plain EOA)
    - `cpay/v1/stealth-spend`, `cpay/v1/stealth-view` → stealth spending/viewing keys
    - `cpay/v1/bbs-holder`, `cpay/v1/bbs-blinding` → BBS holder secret `s` and the commitment blinding (deterministic, so re-enrolment reproduces the same commitment)
-   - `cpay/v1/episode` → AES-256-GCM key for 0G episode logs
    - Map derived bytes into valid key ranges with the libraries' own helpers (reduce mod n, reject zero); don't hand-roll curve maths.
 4. **Verify human (World IDKit 4, Proof of Human)**, action `cpay-recipient-v2`, signal = `commitmentSignal(C)` where `C` is the blind commitment to `[s, blinding]`.
    - The issuer verifies with World, stores `(nullifier, action, sha256(C))`, blind-signs `[s (hidden), tier=orb, epoch=YYYY-MM, blinding (hidden)]`, returns σ. The phone verifies σ and stores the card.
    - **Re-enrolment** (new phone, same passkey): the same World ID gives the same nullifier, and the same passkey gives the same `C`. If `sha256(C)` matches the stored row, the issuer re-signs (same holder, no extra sybil power). A different `C` for a used nullifier is rejected.
    - Needed to receive via **CPay QR** (private + verified). Receiving on a plain address needs no World ID.
 5. **Link World for Agent Pass** (once): run Agent Pass in "link" mode. The phone stores `sha256(sub)` from the validated ID token. Later approvals must carry the same `sub` hash, so a stolen unlocked phone can't approve over-cap payments with someone else's World ID. The server stores nothing.
-6. **Fund the agent wallet**: Wallet shows its address as a QR. Top it up with Base Sepolia USDC + a little Base Sepolia ETH from any wallet or faucet. **The balance is the hard ceiling of what the agent can ever spend.**
+6. **Fund the agent wallet**: Wallet shows its address as a QR. Top it up with Sepolia USDC + a little Sepolia ETH from any wallet or faucet. **The balance is the hard ceiling of what the agent can ever spend.**
 
 ## (1) Pairing glasses (once per power-on)
 
@@ -79,7 +77,7 @@ CAM frames (software JPEG) --hub (memory only)--> phone: live feed + jsQR on EVE
 AMOUNT
 after the beep, phone records the earbud mic until silence (VAD on the phone) or 8 s
 phone --(audio, hub ticket)--> /api/intent --> 0G STT + intent (private mode)
-       <-- {amount, token} | refused, + evidence (request IDs, receipts); evidence stored in zg_evidence
+       <-- {amount, token} | refused, + evidence (request IDs); one log line per call, nothing stored
        refused/invalid -> "SAY AMOUNT AGAIN" + voice, mic reopens once; second miss -> "PRESS SCAN ON PHONE"
        0G unreachable  -> safe-stop: OLED "BRAIN OFFLINE - PAUSED", voice if possible, nothing happens
 phone --/api/speak(template "ack")--> 0G TTS --> earbuds: "Sure, I'll initiate a 2 USDC payment."
@@ -111,11 +109,9 @@ phone code (deterministic, NOT an LLM): normalise (lowercase, digits <- number w
   whole confirm step must finish within 60 s
 
 PAY
-phone signs with the agent wallet (viem local account) and sends via the Base Sepolia RPC:
+phone signs with the agent wallet (viem local account) and sends via the Sepolia RPC:
   CPay QR: USDC transfer + ETH gas drop to the one-time address   plain: USDC transfer to the address
-phone: ledger += amount; episode {decision, requestIds, receipts, policyResult, txHash, timestamps}
-       -> AES-GCM with the episode key ON THE PHONE -> /api/episode (ciphertext only) -> 0G Storage -> rootHash
-       -> evidence row {kind: storage, rootHash, requestIds}
+phone: ledger += amount (no payment history is kept)
 voice "Paid 2 USDC." OLED "PAID"
 ```
 
@@ -150,7 +146,7 @@ Each round has its own relay sessionId, payer key, nonce and seal context. The C
 | QR | Format | Pay as |
 |---|---|---|
 | CPay (online, default) | `CPAY:1:<peerId(uuid)>.<pub(64 hex)>.<qrSecret(32 hex)>`, printed upper-case so the whole code is QR alphanumeric mode: 141 chars, **version 6 (41x41) at ECC M** (the old 108-char lower-case form was version 7). Parsed case-insensitively; the old 2-part form is rejected | relay quote echoing `qrSecret` → verified claim → USDC + gas drop to a one-time address |
-| EIP-681 | `ethereum:<0xaddress>[@84532][/transfer?address=<token>&uint256=<amount>]` | direct USDC transfer; chain must be absent or 84532 (anything else, incl. Base mainnet 8453 and Ethereum, is rejected); token must be allow-listed; QR amount must equal the spoken amount |
+| EIP-681 | `ethereum:<0xaddress>[@11155111][/transfer?address=<token>&uint256=<amount>]` | direct USDC transfer; chain must be absent or the configured chain (`NEXT_PUBLIC_CHAIN_ID`, Ethereum Sepolia 11155111 by default; anything else is rejected); token must be allow-listed; QR amount must equal the spoken amount |
 | Plain | `0x` + 40 hex (checksum-validated if mixed case) | direct USDC transfer |
 | Anything else (UPI, URLs, text) | | rejected: "Unsupported QR" |
 
@@ -163,11 +159,10 @@ Each round has its own relay sessionId, payer key, nonce and seal context. The C
 | Issuer | one nullifier + commitment hash per human; nothing about payments |
 | Relay | timing + ciphertext sizes; per recipient connection "a World-verified human (tier, epoch)" via an unlinkable BBS presentation |
 | Glasses hub | which unit is paired to which anonymous token; **the camera frames and button presses while you scan (memory only, not stored; not end-to-end encrypted yet: disclosed)** |
-| Web API | that some ticket holder used voice; audio/intent text in transit to 0G (never stored or logged); encrypted episodes (can't read them) |
+| Web API | that some ticket holder used voice; audio/intent text in transit to 0G (never stored or logged) |
 | 0G (STT + intent) | the voice clip + intent text, inside a TEE (private mode, zero retention) |
 | 0G (TTS) | our template reply text with the amount (TTS has no private mode: disclosed) |
 | Google Gemini TTS (build time only) | the fixed text of the parameter-free reply templates, once, when we generate the self-hosted clips in `apps/web/public/voice/` (`pnpm --filter @cpay/zerog voice-clips`). No user data, no amounts; nothing contacts Google at runtime |
-| 0G Storage | encrypted blobs |
 | Supabase | the three tables, nothing else |
 | RPC provider | the phone's transactions and balance reads, with its IP. **Disclose**; roadmap: Anon-RPC |
 | Chain observers | public payments: agent wallet → address transfers. If you fund the agent wallet from your main wallet, they're linkable to you. Private payments (Railgun): a deposit (shield) from the agent wallet is public; a payment shows only Railgun → a fresh one-time 7702 account → the destination, not the payer. Similar amounts and timing can still link a deposit to a payment. **Disclose** |
@@ -198,8 +193,8 @@ Each round has its own relay sessionId, payer key, nonce and seal context. The C
 **Wallet (`packages/wallet`, browser)**
 - Passkey PRF + HKDF derivation as in onboarding step 2–3. One module owns the root; everything else gets derived keys.
 - The `rpId` is fixed in config (`NEXT_PUBLIC_PASSKEY_RP_ID`, the production domain). **Changing the domain changes every user's keys.** Decide the final domain before real users.
-- Agent wallet: `privateKeyToAccount` (viem) from the derived key; sign and send with `viem` over `NEXT_PUBLIC_RPC_URL` (Base Sepolia, chain `NEXT_PUBLIC_CHAIN_ID`).
-- Policy engine: pure functions (`evaluate(intent, recipient, settings, ledger, balance)` → allow | needs_approval | deny with reason). Defaults from `NEXT_PUBLIC_DEFAULT_PAYMENT_CAP_USDC` / `..._DAILY_CAP_USDC`; the user can lower or raise them in Settings, and raising needs Agent Pass. Unknown balance → deny.
+- Agent wallet: `privateKeyToAccount` (viem) from the derived key; sign and send with `viem` over `NEXT_PUBLIC_RPC_URL` (Ethereum Sepolia, chain `NEXT_PUBLIC_CHAIN_ID`).
+- Policy engine: pure functions (`evaluate(intent, recipient, settings, ledger, balance)` → allow | needs_approval | deny with reason). Defaults from `NEXT_PUBLIC_DEFAULT_PAYMENT_CAP_USDC` / `..._DAILY_CAP_USDC`; the user can lower or raise them in Settings, and raising needs Agent Pass (not connected yet, so raising is refused for now). Unknown balance → deny.
 - Ledger in IndexedDB: spent today (per device), used session IDs, used approval `jti`s.
 - Approval token check: Ed25519 signature (`@noble/curves`) with `NEXT_PUBLIC_AGENT_PASS_APPROVAL_PUBLIC_KEY`; fields `{v:2, jti, bindingCommit, subHash, exp}`. `bindingCommit` = hex sha256(`"cpay/v1/agent-pass-binding"` ‖ lp(salt) ‖ lp(sessionId) ‖ lp(amount) ‖ lp(token) ‖ lp(to)), lp = 4-byte big-endian length prefix, token/to lowercased (`approvalBindingCommit` in `packages/wallet`, `@noble/hashes`). The salt (32 random bytes) and the binding never leave the phone; the phone recomputes the commitment and rejects any mismatch (`wrong_binding`). v1 tokens (plaintext binding) are rejected.
 - QR parsing per the table above, with tests for every format and rejection.
@@ -228,12 +223,11 @@ Each round has its own relay sessionId, payer key, nonce and seal context. The C
 
 **Face matching (stretch)**: cosine; template = L2-normalised mean of 5+ embeddings; threshold 0.4 (OpenCV's SFace cutoff is 0.363); models YuNet + SFace in `apps/web/public/models`.
 
-**0G (`packages/zerog`)** — full rule in `docs/STACK.md` "0G specifics" + "0G evidence"
+**0G (`packages/zerog`)** — full rule in `docs/STACK.md` "0G specifics"
 - `fetch` to `https://router-api.0g.ai/v1`, Bearer key, `X-0G-Provider-Trust-Mode` per call, `X-Client-Request-Id`.
 - `transcribe`, `parseIntent` (strict JSON → zod; invalid → refusal, never a guess), `speak` (template text only), `ZeroGUnavailable` safe-stop.
 - Models come from env (`ZG_STT_MODEL`, `ZG_INTENT_MODEL`, `ZG_TTS_MODEL`); **the teammate chooses them.** The private-mode claim only holds if the chosen model has a private provider (check `GET /v1/providers`).
-- Evidence: request ID (`X-Request-ID` / `x_0g_trace.request_id`) + receipt (`ZG-Res-Key` → provider signature; `x_0g_trace.tee_verified`) + raw trace/headers, written through an injected sink (Supabase `zg_evidence` in prod, console always).
-- **Episode encryption moves to the browser**: `encryptEpisode(episode, key)` with WebCrypto; the server-side `uploadEpisode(ciphertext)` only uploads bytes and records evidence. The server never sees plaintext episodes.
+- Each call yields an in-memory evidence record (request ID from `X-Request-ID` / `x_0g_trace.request_id`, model, status) and logs one line with it. Nothing is stored.
 
 **Agent Pass (`packages/world` + `apps/web/app/api/agent-pass/*`)**
 - OIDC with PKCE, `state`, `nonce`, `max_age=0`, essential `acr`; validate `iss`, signature, `state`, `nonce`, `acr`, `auth_time` (≤120 s). Sandbox issuer `https://sandbox.auth.world.org`, prod `https://auth.world.org` (env only).
@@ -252,9 +246,9 @@ Each round has its own relay sessionId, payer key, nonce and seal context. The C
 - Frames: forwarded and dropped; logs carry counts/sizes only.
 
 **Web app (`apps/web`)**
-- Pages: `/` Wallet (balance, glasses status, top-up QR), `/pay`, `/receive`, `/activity` (history + Privacy X-ray per payment + 0G evidence), `/settings` (pair glasses, caps, link World, backup), `/onboarding`, `/evidence` (public list of 0G request IDs/receipts/root hashes for judges; reads `zg_evidence`, no user data).
+- Pages: `/` Wallet (balance, glasses status, top-up QR), `/pay`, `/receive`, `/settings` (pair glasses, caps, link World, backup), `/onboarding`.
 - PWA: `manifest.webmanifest`, icons, a service worker that caches only our own app shell. No third-party trackers, analytics, CDNs or fonts. The browser itself contacts only: our origins (web, relay, hub, issuer), the Sepolia RPC, World (IDKit and Agent Pass, only during verification or an approval), and (private balance only, after the first deposit) the Railgun Subsquid indexer and POI node (see "Who learns what"). Pimlico is reached only through our `/api/bundler`.
-- API routes: `/api/intent`, `/api/transcribe` (STT only, for the confirm code), `/api/speak`, `/api/episode`, `/api/agent-pass/{start,callback,status}`, `/api/evidence`, `/api/health`. **No `/api/pay`: payments are signed on the phone.**
+- API routes: `/api/intent`, `/api/transcribe` (STT only, for the confirm code), `/api/speak`, `/api/agent-pass/{start,callback,status}`, `/api/bundler`, `/api/status`. **No `/api/pay`: payments are signed on the phone.**
 - Next config: `transpilePackages` for `@cpay/*`, `.js`→`.ts` `extensionAlias`, `asyncWebAssembly`, webpack build.
 - Scan log panel on `/pay`: frames/s, drops, QR found (type, short address, chain), validation, policy result, tx hash link. Same lines to `console`. Never image data.
 

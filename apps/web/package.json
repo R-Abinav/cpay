@@ -14,7 +14,6 @@
   },
   "dependencies": {
     "@cpay/credential": "workspace:*",
-    "@cpay/database": "workspace:*",
     "@cpay/glasses-kit": "workspace:*",
     "@cpay/protocol": "workspace:*",
     "@cpay/railgun": "workspace:*",

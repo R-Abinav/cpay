@@ -18,8 +18,6 @@ export interface WalletKeys {
   bbsHolder: Uint8Array;
   /** 32 uniform bytes; @cpay/credential maps them into the BBS field */
   bbsBlinding: Uint8Array;
-  /** 32-byte AES-256-GCM key for 0G episode logs */
-  episodeKey: Uint8Array;
   /** 32-byte seed for the Railgun 0zk wallet (@cpay/railgun: BIP-39 entropy -> Kohaku MnemonicKeystore) */
   railgunSeed: Uint8Array;
 }
@@ -30,7 +28,6 @@ export const INFO = {
   stealthView: "cpay/v1/stealth-view",
   bbsHolder: "cpay/v1/bbs-holder",
   bbsBlinding: "cpay/v1/bbs-blinding",
-  episode: "cpay/v1/episode",
   railgun: "cpay/v1/railgun",
 } as const;
 
@@ -61,7 +58,6 @@ export function deriveKeys(root: Uint8Array): WalletKeys {
     stealthView: secpKey(root, INFO.stealthView),
     bbsHolder: expand(root, INFO.bbsHolder, 32),
     bbsBlinding: expand(root, INFO.bbsBlinding, 32),
-    episodeKey: expand(root, INFO.episode, 32),
     railgunSeed: expand(root, INFO.railgun, 32),
   };
 }

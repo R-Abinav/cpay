@@ -14,8 +14,6 @@ export const EvidenceSchema = z.looseObject({
   receipt: z.unknown().nullable(),
   rawTrace: z.unknown().nullable(),
   rawZgHeaders: z.record(z.string(), z.string()),
-  rootHash: z.string().optional(),
-  txHash: z.string().optional(),
 });
 export type EvidenceRecord = z.infer<typeof EvidenceSchema>;
 
@@ -110,19 +108,6 @@ export const PayOk = z.object({
   rpcCalls: z.array(z.string()),
 });
 export type PayOk = z.infer<typeof PayOk>;
-
-// ---- /api/episode ----
-export const EpisodeOutcome = z.enum(["paid", "cancelled", "approval_denied", "no_recipient", "policy_denied", "refused", "error"]);
-export type EpisodeOutcome = z.infer<typeof EpisodeOutcome>;
-export const EpisodeRequest = z.strictObject({ runId: RunId, outcome: EpisodeOutcome });
-export const EpisodeOk = z.object({
-  ok: z.literal(true),
-  rootHash: z.string(),
-  txHash: z.string(),
-  requestIds: z.array(z.string()),
-  evidence: z.array(EvidenceSchema),
-});
-export const EpisodeResponse = z.union([EpisodeOk, ApiFailure]);
 
 // ---- /api/agent-pass ----
 export const SubHash = z.string().regex(/^[0-9a-f]{64}$/, "expected hex sha256");

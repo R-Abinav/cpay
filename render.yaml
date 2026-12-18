@@ -87,7 +87,7 @@ services:
       - key: ISSUER_URL
         sync: false # e.g. https://cpay-issuer.onrender.com
 
-  # Web (frontend): Next.js PWA + API routes (0G proxy, Agent Pass, episode upload, evidence). apps/web.
+  # Web (frontend): Next.js PWA + API routes (0G proxy, bundler proxy). apps/web. No database.
   # Only NEXT_PUBLIC_* reach the browser; they are inlined at build time, so set them before the first deploy.
   - type: web
     name: cpay-web
@@ -95,8 +95,6 @@ services:
     plan: free
     buildCommand: >-
       NODE_ENV=development pnpm install --frozen-lockfile &&
-      pnpm --filter @cpay/database db:generate &&
-      pnpm --filter @cpay/database exec tsc -p . --noEmit false &&
       pnpm --filter @cpay/railgun artifacts &&
       pnpm --filter @cpay/web build
     startCommand: pnpm --filter @cpay/web start
@@ -108,12 +106,7 @@ services:
         value: production
       - key: PORT
         value: "3000" # `next start -p 3000`
-      # Supabase (zg_evidence)
-      - key: DATABASE_URL
-        sync: false # secret
-      - key: DIRECT_URL
-        sync: false # secret
-      # 0G router (STT, intent, TTS) + 0G Storage
+      # 0G router (STT, intent, TTS)
       - key: ZG_ROUTER_BASE_URL
         sync: false
       - key: ZG_ROUTER_API_KEY
@@ -140,14 +133,6 @@ services:
         sync: false
       - key: ZG_TTS_FORMAT
         sync: false
-      - key: ZG_STORAGE_RPC_URL
-        sync: false
-      - key: ZG_STORAGE_INDEXER_URL
-        sync: false
-      - key: ZG_STORAGE_PRIVATE_KEY
-        sync: false # secret (our 0G Storage gas key, never a user's)
-      - key: ZG_EPISODE_KEY
-        sync: false # secret
       # Issuer
       - key: ISSUER_URL
         sync: false # e.g. https://cpay-issuer.onrender.com

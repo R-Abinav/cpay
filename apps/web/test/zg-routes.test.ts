@@ -8,10 +8,7 @@ vi.mock("server-only", () => ({}));
 const { POST: intentPOST } = await import("../app/api/intent/route.js");
 const { POST: transcribePOST } = await import("../app/api/transcribe/route.js");
 const { POST: speakPOST } = await import("../app/api/speak/route.js");
-const { POST: episodePOST } = await import("../app/api/episode/route.js");
 const { __resetRateLimitForTests } = await import("../lib/server/zg.js");
-const { __setEvidenceDbForTests, toEvidenceRow } = await import("../lib/server/zg-evidence.js");
-const { encryptEpisode } = await import("@cpay/zerog/browser");
 
 const SECRET = "x".repeat(40);
 const BASE_ENV = {
@@ -25,12 +22,10 @@ const BASE_ENV = {
   ZG_TIMEOUT_MS: "2000",
   HUB_TICKET_SECRET: SECRET,
   ZG_RATE_LIMIT_PER_MIN: "20",
-  DATABASE_URL: "postgresql://fixture.invalid/db", // the fake client below is injected; nothing connects
 };
 
 type Call = { url: string; headers: Record<string, string>; body: Record<string, unknown> };
 let calls: Call[];
-let rows: Record<string, unknown>[];
 let logs: string[];
 
 function stubRouter(handler: (c: Call) => Response) {
@@ -62,20 +57,10 @@ const audioReq = (path: string, bytes = new Uint8Array([1, 2, 3])) => {
 
 beforeEach(() => {
   calls = [];
-  rows = [];
   logs = [];
   for (const [k, v] of Object.entries(BASE_ENV)) vi.stubEnv(k, v);
   vi.stubEnv("NODE_ENV", "test");
   __resetRateLimitForTests();
-  __setEvidenceDbForTests({
-    zgEvidence: {
-      create: async ({ data }) => {
-        rows.push(data);
-        return data;
-      },
-      findMany: async () => [],
-    },
-  });
   vi.spyOn(console, "log").mockImplementation((l: string) => void logs.push(l));
   vi.spyOn(console, "warn").mockImplementation((l: string) => void logs.push(l));
   vi.spyOn(console, "error").mockImplementation((l: string) => void logs.push(l));
@@ -84,11 +69,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  __setEvidenceDbForTests(undefined);
 });
 
+/** The one `[0g] kind=…` line each 0G call logs (IDs only). */
+const zgLines = () => logs.filter((l) => l.startsWith("[0g] kind="));
+
 describe("/api/intent", () => {
-  it("text -> intent with real request id + receipt, one row + one log line, nothing of the text stored", async () => {
+  it("text -> intent with real request id + receipt, one log line, nothing of the text logged", async () => {
     stubRouter(() => chat('{"amount":"2","token":"USDC"}'));
     const res = await intentPOST(jsonReq("/api/intent", { text: "SECRET pay her 2 usdc" }));
     expect(res.status).toBe(200);
@@ -97,10 +84,9 @@ describe("/api/intent", () => {
     expect(body.evidence[0]).toMatchObject({ kind: "intent", trustMode: "private", requestId: "req_intent", receiptStatus: "verified", resKey: "reskey_1" });
     expect(JSON.stringify(body)).not.toMatch(/SECRET/);
     expect(calls[0]!.headers["X-0G-Provider-Trust-Mode"]).toBe("private");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ kind: "intent", model: "intent-model", requestId: "req_intent", receiptStatus: "verified", status: "ok" });
-    expect(JSON.stringify(rows) + logs.join("\n")).not.toMatch(/SECRET|pay her|"amount"/);
-    expect(logs.filter((l) => l.startsWith("[0g] intent"))).toEqual(["[0g] intent intent-model private req_intent receipt=verified status=ok"]);
+    expect(zgLines()).toHaveLength(1);
+    expect(zgLines()[0]).toContain("kind=intent model=intent-model trust=private status=200 requestId=req_intent");
+    expect(logs.join("\n")).not.toMatch(/SECRET|pay her|"amount"/);
   });
 
   it("audio -> STT -> intent; never returns the transcript", async () => {
@@ -113,16 +99,17 @@ describe("/api/intent", () => {
     const body = await res.json();
     expect(res.status).toBe(200);
     expect(body.requestIds).toEqual(["req_stt", "req_intent"]);
-    expect(JSON.stringify(body) + JSON.stringify(rows) + logs.join("\n")).not.toMatch(/TRANSCRIPT/);
-    expect(rows.map((r) => r.kind)).toEqual(["stt", "intent"]);
+    expect(JSON.stringify(body) + logs.join("\n")).not.toMatch(/TRANSCRIPT/);
+    expect(zgLines().map((l) => l.split(" ")[1])).toEqual(["kind=transcribe", "kind=intent"]);
   });
 
-  it("refusal path: 200 with refusal code, row status refused", async () => {
+  it("refusal path: 200 with refusal code, logged as refused", async () => {
     stubRouter(() => chat('{"refused":true}', "req_ref"));
     const body = await (await intentPOST(jsonReq("/api/intent", { text: "what's the weather" }))).json();
     expect(body).toMatchObject({ refusal: "model_refused", requestIds: ["req_ref"] });
     expect(body.intent).toBeUndefined();
-    expect(rows[0]).toMatchObject({ status: "refused", requestId: "req_ref" });
+    expect(zgLines()[0]).toContain("requestId=req_ref");
+    expect(zgLines()[0]).toContain("refusal=");
   });
 
   it("safe-stop: 0G 503 -> 503 zg_unavailable with the real request id, no fallback intent", async () => {
@@ -133,7 +120,8 @@ describe("/api/intent", () => {
     expect(body).toMatchObject({ error: "zg_unavailable", requestId: "req_503" });
     expect(body.intent).toBeUndefined();
     expect(calls).toHaveLength(1); // no retry in another trust mode
-    expect(rows[0]).toMatchObject({ status: "error", requestId: "req_503" });
+    expect(zgLines()[0]).toContain("requestId=req_503");
+    expect(zgLines()[0]).toContain("error=");
   });
 
   it("safe-stop on network error", async () => {
@@ -202,13 +190,13 @@ describe("hub ticket + rate limit", () => {
 });
 
 describe("/api/transcribe", () => {
-  it("returns text + evidence; the text is not logged or stored", async () => {
+  it("returns text + evidence; the text is not logged", async () => {
     stubRouter(() => zgJson({ text: "confirm 47", x_0g_trace: { request_id: "req_c" } }, 200, "req_c"));
     const body = await (await transcribePOST(audioReq("/api/transcribe"))).json();
     expect(body).toMatchObject({ text: "confirm 47", requestId: "req_c" });
     expect(body.evidence[0]).toMatchObject({ kind: "transcribe", receiptStatus: "unverified" });
-    expect(JSON.stringify(rows) + logs.join("\n")).not.toMatch(/confirm 47/);
-    expect(rows[0]).toMatchObject({ kind: "stt" });
+    expect(logs.join("\n")).not.toMatch(/confirm 47/);
+    expect(zgLines()[0]).toContain("kind=transcribe");
   });
 });
 
@@ -220,7 +208,7 @@ describe("/api/speak", () => {
     const said = "Pay 2 USDC? Say confirm and the code on your display.";
     expect(body).toMatchObject({ text: said, mime: "audio/mpeg", audioBase64: "//s=", requestId: "req_tts" });
     expect(calls[0]!.body.input).toBe(said);
-    expect(rows[0]).toMatchObject({ kind: "tts", trustMode: "standard", requestId: "req_tts", receiptStatus: "standard_no_tee" });
+    expect(zgLines()[0]).toContain("kind=speak model=tts-model trust=standard status=200 requestId=req_tts");
   });
 
   it("ZG_TTS_API_KEY is used for TTS only; intent stays on the private key + private mode", async () => {
@@ -236,7 +224,7 @@ describe("/api/speak", () => {
     expect(calls[0]!.headers["X-0G-Provider-Trust-Mode"]).toBe("private");
     expect(calls[1]!.headers.Authorization).toBe("Bearer sk-tts-standard");
     expect(calls[1]!.headers["X-0G-Provider-Trust-Mode"]).toBeUndefined();
-    expect(rows.map((r) => [r.kind, r.trustMode])).toEqual([["intent", "private"], ["tts", "standard"]]);
+    expect(zgLines().map((l) => l.split(" ").slice(1, 4).filter((x) => !x.startsWith("model=")))).toEqual([["kind=intent", "trust=private"], ["kind=speak", "trust=standard"]]);
     expect(logs.join("\n")).not.toContain("sk-");
   });
 
@@ -245,8 +233,8 @@ describe("/api/speak", () => {
     const res = await speakPOST(jsonReq("/api/speak", { template: "paid", amount: "2", token: "USDC" }));
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ error: "zg_unavailable", requestId: "req_tts_fail" });
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ kind: "tts", status: "error", requestId: "req_tts_fail" });
+    expect(zgLines()).toHaveLength(1);
+    expect(zgLines()[0]).toContain("requestId=req_tts_fail");
   });
 
   it("rejects free text and bad values before any 0G call", async () => {
@@ -256,48 +244,5 @@ describe("/api/speak", () => {
     expect((await speakPOST(jsonReq("/api/speak", { template: "confirmAgain", code: "47" }))).status).toBe(400);
     expect((await speakPOST(jsonReq("/api/speak", { template: "confirmPrompt", amount: "2", token: "USDC", code: "47" }))).status).toBe(400);
     expect(calls).toHaveLength(0);
-  });
-});
-
-describe("/api/episode", () => {
-  it("refuses plaintext episodes", async () => {
-    vi.stubEnv("ZG_STORAGE_RPC_URL", "https://rpc.test");
-    vi.stubEnv("ZG_STORAGE_INDEXER_URL", "https://idx.test");
-    vi.stubEnv("ZG_STORAGE_PRIVATE_KEY", "0x" + "11".repeat(32));
-    const plaintext = Buffer.from(JSON.stringify({ decision: "paid", requestIds: [], receipts: [], txHash: null, timestamps: {}, policyResult: null })).toString("base64");
-    const res = await episodePOST(jsonReq("/api/episode", { ciphertext: plaintext, requestIds: [] }));
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("not_ciphertext");
-  });
-
-  it("accepts a real envelope shape (storage not configured -> safe-stop, not a fake root)", async () => {
-    vi.stubEnv("ZG_STORAGE_PRIVATE_KEY", "");
-    const env = await encryptEpisode({ decision: "paid", requestIds: [], receipts: [], txHash: null, timestamps: {}, policyResult: null }, new Uint8Array(32).fill(7));
-    const res = await episodePOST(jsonReq("/api/episode", { ciphertext: Buffer.from(env).toString("base64"), requestIds: ["req_1"] }));
-    expect(res.status).toBe(503);
-    expect((await res.json()).error).toBe("zg_not_configured");
-  });
-});
-
-describe("evidence row", () => {
-  it("holds no content fields even if the trace carried some", () => {
-    const row = toEvidenceRow({
-      ts: "t",
-      kind: "intent",
-      model: "m",
-      trustMode: "private",
-      httpStatus: 200,
-      requestId: "r",
-      clientRequestId: "c",
-      receipt: { resKey: "k", teeVerified: null, provider: "p", providerIdentity: null },
-      rawTrace: { request_id: "r", provider: "p", messages: ["SECRET"], completion_text: "SECRET", nested: { prompt: "SECRET" } },
-      rawZgHeaders: { "x-request-id": "r" },
-      latencyMs: 12.4,
-    });
-    expect(JSON.stringify(row)).not.toMatch(/SECRET/);
-    expect(Object.keys(row).sort()).toEqual(
-      ["kind", "latencyMs", "model", "providerResponseKey", "receiptSignature", "receiptStatus", "requestId", "rootHash", "status", "teeVerified", "trace", "trustMode"].sort(),
-    );
-    expect(row).toMatchObject({ receiptStatus: "unverified", providerResponseKey: "k", latencyMs: 12 });
   });
 });

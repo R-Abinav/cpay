@@ -37,20 +37,6 @@ export function routerOptions() {
   };
 }
 
-export function storageOptions() {
-  const r = require_(["ZG_STORAGE_RPC_URL", "ZG_STORAGE_INDEXER_URL", "ZG_STORAGE_PRIVATE_KEY", "ZG_EPISODE_KEY"]);
-  const key = r.ZG_EPISODE_KEY!.replace(/^0x/, "");
-  if (!/^[0-9a-fA-F]{64}$/.test(key)) throw new NotConfigured(["ZG_EPISODE_KEY (32-byte hex)"]);
-  return {
-    opts: {
-      rpcUrl: r.ZG_STORAGE_RPC_URL!,
-      indexerUrl: r.ZG_STORAGE_INDEXER_URL!,
-      privateKey: r.ZG_STORAGE_PRIVATE_KEY!,
-    },
-    episodeKey: Uint8Array.from(key.match(/../g)!.map((h) => parseInt(h, 16))),
-  };
-}
-
 export function agentPassConfig() {
   const r = require_([
     "AGENT_PASS_ISSUER",

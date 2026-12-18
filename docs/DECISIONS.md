@@ -142,3 +142,10 @@ Rejected for payments:
 - The confirm templates say "Say confirm and the code on your display." The code is shown only on the OLED (invariant 7). `/api/speak` rejects a `code` field.
 - TTS evidence is recorded honestly as `standard` / `standard_no_tee`. Voice stays best-effort: OLED + screen are authoritative.
 - Rejected: TTS on the private key (no provider); speaking the code (a standard-mode provider would see it, and a bystander would hear it); on-device TTS (no time; roadmap).
+
+## 15. Drop hackathon-only sponsor pieces (decided 18 Dec 2026) — current
+- **Removed:** 0G Storage episode logs, the `zg_evidence` table with `/api/evidence` and the Evidence page, and the 0G receipt-signature checker.
+- Why: each was added to meet an ETHGlobal Mumbai prize requirement, not because the product needs it. The episode log was never read back (the app had already stopped uploading it), and the evidence table was proof for judges.
+- 0G calls still log one line with the request ID (IDs only) and store nothing. With `zg_evidence` gone, the web app has no database at all; Supabase keeps only `nullifiers` and `glasses_units`.
+- Kept: all of World ID, meaning IDKit + BBS cards (the relay and every CPay QR / face proof depend on them) and Agent Pass for over-cap approval, plus the 0G router for voice. Replacing either changes how the product works, so it is a separate decision.
+- Rejected: replacing Agent Pass with an on-phone passkey re-check. It was tried in the same PR and reverted to keep World ID in the approval step.

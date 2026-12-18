@@ -4,7 +4,6 @@ import "server-only";
 // Holds IDs, hashes and policy results only: no audio, transcript, faces or addresses beyond the one-time destination.
 import type { Evidence } from "@cpay/zerog";
 import type { PolicyResult } from "../policy.js";
-import { persistEvidence } from "./zg-evidence.js";
 
 export interface RunPayment {
   sessionId: string;
@@ -62,14 +61,10 @@ export function stamp(run: Run, key: string): void {
   run.timestamps[key] = new Date().toISOString();
 }
 
-/**
- * Keep a 0G evidence record: on the run (-> episode + UI) and in the zg_evidence sink (one log line + one row).
- * Evidence never goes to disk: without the database the sink logs the line and says loudly that no row was stored.
- */
+/** Keep a 0G evidence record on the run (-> UI). In memory only; the router already logged its ID line. */
 export async function keepEvidence(run: Run | null, ev: Evidence | undefined | null): Promise<void> {
   if (!ev) return;
   if (run) run.evidence.push(ev);
-  await persistEvidence(ev);
 }
 
 export function setAgentPass(sessionId: string, s: Omit<AgentPassState, "at">): void {

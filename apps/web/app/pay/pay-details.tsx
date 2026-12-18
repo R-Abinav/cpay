@@ -52,9 +52,6 @@ export function PayDetails({ view }: { view: PayView }) {
             ))}
           </ul>
         )}
-        <Link href="/evidence" className="mt-2 inline-block min-h-11 py-2 text-sm text-neutral-400 underline">
-          All 0G evidence
-        </Link>
       </div>
 
       <div>

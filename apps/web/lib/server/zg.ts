@@ -1,5 +1,5 @@
 import "server-only";
-// Shared plumbing for the 0G proxy routes (/api/intent, /api/transcribe, /api/speak, /api/episode):
+// Shared plumbing for the 0G proxy routes (/api/intent, /api/transcribe, /api/speak):
 // router client from env, hub-ticket guard, per-ticket rate limit, safe-stop responses.
 // Nothing here logs request content: no audio, transcript, text, tickets or IPs.
 import { verifyTicket } from "@cpay/glasses-kit/ticket";
@@ -9,9 +9,7 @@ import {
   createRouterClient,
   type Evidence,
   type RouterClient,
-  type StorageOptions,
 } from "@cpay/zerog";
-import { persistEvidence, receiptStatus } from "./zg-evidence.js";
 
 const env = (k: string): string => (process.env[k] ?? "").trim();
 const isSet = (v: string) => v !== "" && v !== "sk-" && v !== "0x" && !v.includes("<");
@@ -41,7 +39,7 @@ export function zgClient(opts: { tokenAllowList?: readonly string[] } = {}): Rou
     ttsFormat: env("ZG_TTS_FORMAT") || undefined,
     verifyTee: env("ZG_VERIFY_TEE") ? env("ZG_VERIFY_TEE") !== "false" : undefined,
     tokenAllowList: opts.tokenAllowList ?? tokenAllowList(),
-    onEvidence: persistEvidence,
+    // No onEvidence: the router's default logs one `[0g] kind=… requestId=…` line per call (IDs only) and stores nothing.
   });
 }
 
@@ -51,18 +49,6 @@ export function tokenAllowList(): string[] {
     .split(",")
     .map((t) => t.trim().toUpperCase())
     .filter((t) => /^[A-Z][A-Z0-9]{1,9}$/.test(t));
-}
-
-export function zgStorageOptions(): StorageOptions {
-  const missing = ["ZG_STORAGE_RPC_URL", "ZG_STORAGE_INDEXER_URL", "ZG_STORAGE_PRIVATE_KEY"].filter((k) => !isSet(env(k)));
-  if (missing.length) throw new ZeroGNotConfigured(missing.join(", "));
-  if (!/^0x[0-9a-fA-F]{64}$/.test(env("ZG_STORAGE_PRIVATE_KEY"))) throw new ZeroGNotConfigured("ZG_STORAGE_PRIVATE_KEY (0x + 32-byte hex)");
-  return {
-    rpcUrl: env("ZG_STORAGE_RPC_URL"),
-    indexerUrl: env("ZG_STORAGE_INDEXER_URL"),
-    privateKey: env("ZG_STORAGE_PRIVATE_KEY"),
-    onEvidence: persistEvidence,
-  };
 }
 
 // ---- responses -------------------------------------------------------------------------------------------
@@ -90,8 +76,20 @@ export interface PublicEvidence {
   latencyMs: number | null;
   error?: string;
   refusal?: string;
-  rootHash?: string;
-  txHash?: string;
+}
+
+export type ReceiptStatus = "verified" | "unverified" | "missing" | "error" | "standard_no_tee";
+
+/** verified: router checked the provider's TEE signature (tee_verified=true). error: the check failed
+ * (tee_verified=false). standard_no_tee: a standard-mode call (TTS): no TEE, so no TEE receipt exists, said
+ * honestly. unverified: a receipt key/provider but no verdict. missing: nothing at all. */
+export function receiptStatus(ev: Evidence): ReceiptStatus {
+  const r = ev.receipt;
+  if (r?.teeVerified === true) return "verified";
+  if (r?.teeVerified === false) return "error";
+  if (ev.trustMode === "standard") return "standard_no_tee";
+  if (r && (r.resKey || r.provider || r.providerIdentity)) return "unverified";
+  return "missing";
 }
 
 export function publicEvidence(ev: Evidence): PublicEvidence {
@@ -111,8 +109,6 @@ export function publicEvidence(ev: Evidence): PublicEvidence {
   };
   if (ev.error) out.error = ev.error;
   if (ev.refusal) out.refusal = ev.refusal;
-  if (ev.rootHash) out.rootHash = ev.rootHash;
-  if (ev.txHash) out.txHash = ev.txHash;
   return out;
 }
 

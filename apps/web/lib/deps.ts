@@ -13,7 +13,6 @@ export function errorMessage(e: unknown): string {
 
 export const DependencyId = z.enum([
   "zerog",
-  "zerog-storage",
   "credential",
   "world-idkit",
   "agent-pass",
@@ -38,7 +37,6 @@ export type DependencyStatus = z.infer<typeof DependencyStatus>;
 
 export const DEPENDENCY_LABEL: Record<DependencyId, string> = {
   zerog: "0G router (ears, brain, voice)",
-  "zerog-storage": "0G Storage (episode log)",
   credential: "World ID card",
   "world-idkit": "World IDKit",
   "agent-pass": "World Agent Pass",
