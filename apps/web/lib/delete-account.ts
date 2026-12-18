@@ -3,7 +3,7 @@
 // On our side there is very little by design (CLAUDE.md invariant 3):
 //   - issuer: the one (nullifier, action, commitment_hash) row for this holder -> POST /forget with C
 //   - hub: the pairing (owner_token_hash) -> unpair (and the glasses drop it on their next power-on anyway)
-//   - relay, 0G proxy: nothing stored. zg_evidence holds no user data and links to no one.
+//   - relay, 0G proxy: nothing stored.
 // Then this phone: wallet record, encrypted vault (World card, face template, one-time keys), Railgun data,
 // local settings, caches and the service worker. Funds on chain are not touched.
 import { forgetWithIssuer } from "./issuer-client.js";

@@ -92,13 +92,6 @@ describe("recordEvidence", () => {
     );
   });
 
-  it("prints the storage index line", () => {
-    const line = formatEvidenceLine(
-      ev({ kind: "storage", model: "0g-storage", rootHash: "0xroot", txHash: "0xtx", requestIds: ["a", "b"] }),
-    );
-    expect(line).toBe("[0g] kind=storage model=0g-storage rootHash=0xroot txHash=0xtx requestIds=a,b");
-  });
-
   it("appends JSONL (creating parent dirs) and logs exactly one line per record", async () => {
     const dir = await mkdtemp(join(tmpdir(), "zg-ev-"));
     const path = join(dir, "nested", "evidence.jsonl");

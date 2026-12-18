@@ -5,7 +5,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 
 export type TrustMode = "private" | "verified" | "standard" | (string & {});
-export type EvidenceKind = "transcribe" | "intent" | "speak" | "storage";
+export type EvidenceKind = "transcribe" | "intent" | "speak";
 
 /**
  * What 0G gives us as a per-response receipt, built ONLY from documented fields:
@@ -14,7 +14,7 @@ export type EvidenceKind = "transcribe" | "intent" | "speak" | "storage";
  *   ... it lets a client independently verify the provider's TEE signature for that specific response
  *   against the provider's signature endpoint" (router OpenAPI changelog). The signature itself is
  *   fetched from `<provider broker>/v1/proxy/signature/{resKey}` (0g-pc-e2ee protocol/SPEC.md §8);
- *   see `fetchResponseSignature`.
+ *   (not fetched here).
  * - `teeVerified`: `x_0g_trace.tee_verified`, the router's verdict on that provider signature
  *   (true = obtained and verified, false = bad/unobtainable, null = absent: not asked, standard mode,
  *   or an E2EE request) (router OpenAPI, TraceInfo.tee_verified). We ask for it with `verify_tee: true`.
@@ -55,11 +55,6 @@ export interface Evidence {
   error?: string;
   /** intent only: the fixed refusal code when the model's output was refused. Never model text. */
   refusal?: string;
-  /** storage only */
-  rootHash?: string;
-  txHash?: string;
-  /** storage only: the plaintext index rootHash -> request IDs, so judges can match calls to episodes */
-  requestIds?: string[];
 }
 
 const EXTRA_HEADERS = new Set(["x-request-id", "x-provider", "x-client-request-id"]);
@@ -121,18 +116,13 @@ export function extractReceipt(headers: Headers, body: unknown): ZgReceipt | nul
 /** The single console line for one record. Contains IDs only. */
 export function formatEvidenceLine(ev: Evidence): string {
   const parts = [`[0g] kind=${ev.kind}`, `model=${ev.model}`];
-  if (ev.kind === "storage") {
-    parts.push(`rootHash=${ev.rootHash ?? "missing"}`, `txHash=${ev.txHash ?? "missing"}`);
-    parts.push(`requestIds=${(ev.requestIds ?? []).join(",") || "none"}`);
-  } else {
-    parts.push(`trust=${ev.trustMode}`, `status=${ev.httpStatus ?? "none"}`);
-    parts.push(`requestId=${ev.requestId ?? "missing"}`);
-    parts.push(`receipt=${ev.receipt?.resKey ?? "missing"}`);
-    const tv = ev.receipt?.teeVerified;
-    parts.push(`tee_verified=${tv === true ? "true" : tv === false ? "false" : "absent"}`);
-    if (ev.receipt?.provider) parts.push(`provider=${ev.receipt.provider}`);
-    parts.push(`clientRequestId=${ev.clientRequestId ?? "none"}`);
-  }
+  parts.push(`trust=${ev.trustMode}`, `status=${ev.httpStatus ?? "none"}`);
+  parts.push(`requestId=${ev.requestId ?? "missing"}`);
+  parts.push(`receipt=${ev.receipt?.resKey ?? "missing"}`);
+  const tv = ev.receipt?.teeVerified;
+  parts.push(`tee_verified=${tv === true ? "true" : tv === false ? "false" : "absent"}`);
+  if (ev.receipt?.provider) parts.push(`provider=${ev.receipt.provider}`);
+  parts.push(`clientRequestId=${ev.clientRequestId ?? "none"}`);
   if (ev.refusal) parts.push(`refusal=${ev.refusal}`);
   if (ev.error) parts.push(`error=${ev.error}`);
   return parts.join(" ");

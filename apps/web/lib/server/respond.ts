@@ -24,7 +24,7 @@ export function ok<T extends object>(body: T): Response {
  * are BRAIN OFFLINE; their evidence is kept, never dropped.
  */
 export async function failFromError(e: unknown, dependency: DependencyId, run: Run | null): Promise<Response> {
-  const isZeroG = dependency === "zerog" || dependency === "zerog-storage";
+  const isZeroG = dependency === "zerog";
   if (e instanceof ZeroGUnavailable) {
     await keepEvidence(run, e.evidence);
     return fail(503, "brain_offline", e.message, { dependency, evidence: run?.evidence ?? (e.evidence ? [e.evidence] : []) });

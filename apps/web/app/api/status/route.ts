@@ -5,7 +5,7 @@ import { approvalPublicKeyHex } from "@cpay/world";
 import { replyText } from "@cpay/zerog";
 import type { DependencyStatus } from "../../../lib/deps.js";
 import { errorMessage, isNotImplemented } from "../../../lib/deps.js";
-import { agentPassConfig, chainConfig, issuerPublicKey, routerOptions, storageOptions } from "../../../lib/server/config.js";
+import { agentPassConfig, chainConfig, issuerPublicKey, routerOptions } from "../../../lib/server/config.js";
 
 export const runtime = "nodejs";
 
@@ -25,7 +25,6 @@ export async function GET(): Promise<Response> {
       routerOptions();
       replyText("ack", { amount: "1", token: "USDC" });
     }, "router configured, package wired"),
-    probe("zerog-storage", () => storageOptions(), "storage configured"),
     probe("credential", () => initCredential(), "BBS WASM loaded"),
     probe("agent-pass", () => {
       // The phone verifies approval tokens with the public key it was built with: they must match.

@@ -126,10 +126,9 @@ export function PayStage({ view, ctrl, canScan = true }: { view: PayView; ctrl: 
   );
 }
 
-/** The big "Paid" moment: a check that draws itself, the amount, private/public, and links to the tx + 0G evidence. */
+/** The big "Paid" moment: a check that draws itself, the amount, private/public, and a link to the tx. */
 function PaidMoment({ st, view }: { st: Extract<PayState, { s: "PAID" }>; view: PayView }) {
   const isPrivate = st.recipient.kind === "private" || view.privateSend;
-  const requestId = [...view.evidence].reverse().find((e) => e.requestId)?.requestId ?? null;
   return (
     <div className="relative flex w-full flex-col items-center gap-5 overflow-hidden rounded-3xl border border-emerald-500/20 bg-emerald-500/[0.04] px-5 py-8 text-center">
       <span aria-hidden className="cpay-glow pointer-events-none absolute -top-24 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-emerald-500/30 blur-3xl" />
@@ -162,14 +161,6 @@ function PaidMoment({ st, view }: { st: Extract<PayState, { s: "PAID" }>; view: 
         >
           View transaction ↗
         </a>
-        {requestId && (
-          <Link
-            href="/evidence"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-neutral-800 px-4 text-sm font-medium text-neutral-300 hover:border-emerald-500/40"
-          >
-            0G receipt <span className="font-mono text-xs text-neutral-500">{requestId.length > 12 ? `${requestId.slice(0, 8)}…` : requestId}</span>
-          </Link>
-        )}
       </div>
     </div>
   );

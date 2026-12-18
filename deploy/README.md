@@ -37,7 +37,7 @@ domain does not exist on another, so the wallet would be "gone" there.
 2. **Root Directory**: `apps/web`. Framework preset: **Next.js** (auto-detected).
 3. **Build and Output Settings**: leave every Override **off**. `apps/web/vercel.json` sets
    - Install: `bash ../../deploy/vercel-build.sh install` (pnpm 12.16.1 at the repo root; an override `pnpm install` would run pnpm 6)
-   - Build: `bash ../../deploy/vercel-build.sh build` (Prisma client, `@cpay/database` dist, Kohaku WASM, `next build --webpack`)
+   - Build: `bash ../../deploy/vercel-build.sh build` (Kohaku WASM, `next build --webpack`)
    - Output: Next.js default (`apps/web/.next`)
 4. Settings -> General: **Node.js Version 22.x**. Keep "Include files outside the root directory in the Build Step" **enabled** (default).
 5. Settings -> Functions: Fluid compute on (default). **Function Region**: the one nearest your Supabase
@@ -110,10 +110,8 @@ Server only (never `NEXT_PUBLIC_`):
 
 | Name | Value |
 |---|---|
-| `DATABASE_URL`, `DIRECT_URL` | Supabase (same as the backend; `zg_evidence`) |
 | `HUB_TICKET_SECRET` | same value as `deploy/.env` |
 | `ZG_ROUTER_BASE_URL`, `ZG_ROUTER_API_KEY`, `ZG_TRUST_MODE`, `ZG_STT_MODEL`, `ZG_STT_TRUST_MODE`, `ZG_INTENT_MODEL`, `ZG_INTENT_TRUST_MODE`, `ZG_TTS_API_KEY`, `ZG_TTS_MODEL`, `ZG_TTS_VOICE`, `ZG_TTS_TRUST_MODE`, `ZG_TTS_FORMAT`, `ZG_VERIFY_TEE`, `ZG_TIMEOUT_MS`, `ZG_RATE_LIMIT_PER_MIN` | as in your root `.env` |
-| `ZG_STORAGE_RPC_URL`, `ZG_STORAGE_INDEXER_URL`, `ZG_STORAGE_PRIVATE_KEY`, `ZG_EPISODE_KEY` | as in your root `.env` |
 | `ISSUER_URL` | `https://issuer.example.org` |
 | `ISSUER_BBS_PUBLIC_KEY` | issuer public key (optional; else fetched from `ISSUER_URL`) |
 | `AGENT_PASS_ISSUER`, `AGENT_PASS_CLIENT_ID`, `AGENT_PASS_CLIENT_SECRET`, `AGENT_PASS_ACR`, `AGENT_PASS_APPROVAL_SECRET_KEY`, `AGENT_PASS_APPROVAL_TTL_SECONDS` | as in your root `.env` (sandbox issuer for the hackathon) |

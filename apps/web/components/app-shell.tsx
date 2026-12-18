@@ -1,5 +1,5 @@
 "use client";
-// One scroll container (the document), a sticky minimal header with one menu for Settings + Evidence, and a
+// One scroll container (the document), a sticky minimal header with one menu for Settings, and a
 // fixed bottom tab bar. Also owns the shared hub connection and the background recipient.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -20,7 +20,6 @@ const TITLES: [string, string][] = [
   ["/pay", "Pay"],
   ["/receive", "Receive"],
   ["/settings", "Settings"],
-  ["/evidence", "0G evidence"],
   ["/onboarding", "Set up"],
 ];
 
@@ -90,7 +89,7 @@ function Menu() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label="Settings and evidence"
+        aria-label="Menu"
         className="grid h-11 w-11 place-items-center rounded-full text-neutral-400 hover:text-neutral-100"
       >
         <MoreIcon />
@@ -99,9 +98,6 @@ function Menu() {
         <div role="menu" className="absolute right-0 top-12 w-48 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950">
           <Link role="menuitem" href="/settings" className="flex min-h-12 items-center px-4 text-sm hover:bg-neutral-900">
             Settings
-          </Link>
-          <Link role="menuitem" href="/evidence" className="flex min-h-12 items-center border-t border-neutral-900 px-4 text-sm hover:bg-neutral-900">
-            0G evidence
           </Link>
         </div>
       )}

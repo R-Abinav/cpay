@@ -1,4 +1,4 @@
-// pnpm --filter @cpay/zerog smoke [--storage]
+// pnpm --filter @cpay/zerog smoke
 //
 // One REAL call of each kind against the 0G router (speak, transcribe, intent), printing request IDs,
 // receipts, ALL raw response headers and the verbatim x_0g_trace. Its output tells us where the receipt
@@ -7,20 +7,14 @@
 //
 // Optional:
 //   ZG_SMOKE_AUDIO=/path/clip.webm   transcribe this file instead of the TTS output
-//   ZG_PROVIDER_BROKER_URL=https://…  try GET <broker>/v1/proxy/signature/{ZG-Res-Key} (SPEC §8)
-//   --storage                         also upload an encrypted smoke episode to 0G Storage (needs ZG_STORAGE_PRIVATE_KEY)
 
-import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ZeroGUnavailable,
   createRouterClientFromEnv,
-  fetchResponseSignature,
-  logEpisode,
   replyText,
-  storageOptionsFromEnv,
   type Evidence,
   type RawResponseInfo,
 } from "../src/index.js";
@@ -130,54 +124,12 @@ if (audio) {
 const intent = await step("intent", () => zg.parseIntent(transcript));
 if (intent) dump("intent result", intent.refused ? { refused: true, reason: intent.reason } : intent.intent);
 
-// --- optional: fetch the provider's per-response signature (SPEC §8) -----------------------------
-const broker = env.ZG_PROVIDER_BROKER_URL;
-for (const ev of results) {
-  if (!ev.receipt?.resKey) continue;
-  if (!broker) {
-    console.log(`\n(${ev.kind}: ZG-Res-Key=${ev.receipt.resKey}; set ZG_PROVIDER_BROKER_URL to fetch its signature)`);
-    continue;
-  }
-  hr(`signature for ${ev.kind} (ZG-Res-Key ${ev.receipt.resKey})`);
-  try {
-    const sig = await fetchResponseSignature(broker, ev.receipt.resKey);
-    dump("signature lookup", sig);
-  } catch (e) {
-    console.log(`signature lookup failed: ${(e as Error).message}`);
-  }
-}
-
-// --- optional: encrypted smoke episode on 0G Storage ----------------------------------------------
-if (process.argv.includes("--storage")) {
-  hr("0G Storage: encrypted smoke episode");
-  try {
-    const so = storageOptionsFromEnv({ ...env, ZG_EVIDENCE_PATH: evidencePath });
-    const r = await logEpisode(
-      {
-        decision: "smoke-test",
-        requestIds: results.map((e) => e.requestId).filter((x): x is string => !!x),
-        receipts: results.map((e) => e.receipt),
-        txHash: null,
-        timestamps: { smoke: new Date().toISOString() },
-        policyResult: null,
-      },
-      new Uint8Array(randomBytes(32)),
-      so,
-    );
-    results.push(r.evidence);
-    dump("storage", { rootHash: r.rootHash, txHash: r.txHash });
-  } catch (e) {
-    failures++;
-    console.log(`storage FAILED: ${(e as Error).message}`);
-  }
-}
-
 // --- summary, ready to paste into EVIDENCE.md ------------------------------------------------------
 hr("summary (paste into packages/zerog/EVIDENCE.md)");
 for (const e of results) {
   const tv = e.receipt?.teeVerified;
   console.log(
-    `| ${e.ts} | ${e.kind} | ${e.model} | ${e.trustMode} | ${e.httpStatus ?? "-"} | ${e.requestId ?? "-"} | ${e.receipt?.resKey ?? "-"} | ${tv === undefined || tv === null ? "absent" : String(tv)} | ${e.rootHash ?? "-"} | ${e.txHash ?? "-"} |`,
+    `| ${e.ts} | ${e.kind} | ${e.model} | ${e.trustMode} | ${e.httpStatus ?? "-"} | ${e.requestId ?? "-"} | ${e.receipt?.resKey ?? "-"} | ${tv === undefined || tv === null ? "absent" : String(tv)} |`,
   );
 }
 console.log(`\nevidence JSONL: ${evidencePath}`);

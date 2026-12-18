@@ -21,13 +21,13 @@ describe("deriveKeys", () => {
     const okm = Buffer.from(hkdfSync("sha256", ROOT, Buffer.alloc(0), INFO.agentWallet, 48));
     const sk = (BigInt("0x" + okm.toString("hex")) % (N - 1n)) + 1n;
     expect(deriveKeys(ROOT).agentPrivateKey).toBe("0x" + sk.toString(16).padStart(64, "0"));
-    const ep = Buffer.from(hkdfSync("sha256", ROOT, Buffer.alloc(0), INFO.episode, 32));
-    expect(hex(deriveKeys(ROOT).episodeKey)).toBe(ep.toString("hex"));
+    const bh = Buffer.from(hkdfSync("sha256", ROOT, Buffer.alloc(0), INFO.bbsHolder, 32));
+    expect(hex(deriveKeys(ROOT).bbsHolder)).toBe(bh.toString("hex"));
   });
 
   it("gives a different key per info string", () => {
     const k = deriveKeys(ROOT);
-    const all = [k.agentPrivateKey.slice(2), hex(k.stealthSpend), hex(k.stealthView), hex(k.bbsHolder), hex(k.bbsBlinding), hex(k.episodeKey)];
+    const all = [k.agentPrivateKey.slice(2), hex(k.stealthSpend), hex(k.stealthView), hex(k.bbsHolder), hex(k.bbsBlinding), hex(k.railgunSeed)];
     expect(new Set(all).size).toBe(all.length);
     for (const h of all) expect(h).toHaveLength(64);
   });

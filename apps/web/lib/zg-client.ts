@@ -207,12 +207,3 @@ export async function speakAudio(
     return null;
   }
 }
-
-/** GET /api/evidence: the public 0G evidence list (no user data). */
-export async function fetchEvidence(): Promise<Record<string, unknown>[]> {
-  const res = await fetch("/api/evidence", { cache: "no-store" });
-  if (!res.ok) throw new Error(`evidence: HTTP ${res.status}`);
-  const j = (await res.json()) as unknown;
-  const list = Array.isArray(j) ? j : ((j as { evidence?: unknown; rows?: unknown }).evidence ?? (j as { rows?: unknown }).rows);
-  return Array.isArray(list) ? (list as Record<string, unknown>[]) : [];
-}
