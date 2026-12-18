@@ -3,7 +3,7 @@
 **A privacy-first wallet with hands-free glasses.** Everyone gets the same app (a PWA). Anyone can **receive**. When your own glasses are paired and online, you can also **pay**: look at a QR code, tap **Scan**, say "pay 2 USDC", then say the confirm code shown on the glasses ("confirm 47"). No buttons on the glasses.
 
 - Your **keys live only on your phone**, derived from your passkey. Our servers never hold a user's key or money.
-- An **agent wallet** (yours, on your phone) makes the transfer, within spend caps you set. Over a cap, the phone asks for **your passkey** again, so only you, holding the phone, can approve it.
+- An **agent wallet** (yours, on your phone) makes the transfer, within spend caps you set. Over a cap, **World Agent Pass** asks you to prove you're the human behind the wallet.
 - **World ID** (Proof of Human) lets a recipient prove "I'm a verified unique human" without revealing who they are.
 - **0G** is the agent's ears, brain and voice (speech-to-text, intent, spoken replies), in 0G private mode. Each call logs one line with its request ID; nothing is stored.
 
@@ -23,7 +23,7 @@ When privacy and convenience conflict, privacy wins. If you're unsure whether so
 
 ## Privacy invariants (never break these)
 
-1. **No user keys or money on any server.** Every user key (agent wallet, stealth, BBS holder secret, Railgun seed) is derived **on the device** from the user's passkey. Signing happens **on the device**. Servers hold only *our* operational keys (0G credits, World RP key, BBS issuer key, Pimlico key), never a user's.
+1. **No user keys or money on any server.** Every user key (agent wallet, stealth, BBS holder secret, Railgun seed) is derived **on the device** from the user's passkey. Signing happens **on the device**. Servers hold only *our* operational keys (0G credits, World RP key, BBS issuer key, Agent Pass client + approval key, Pimlico key), never a user's.
 2. **No identity → wallet mapping exists anywhere.** No accounts, emails, phone numbers or names. No table, log or chain record links a person, face or World ID to a wallet.
 3. **Servers store only what's listed here** (Supabase/Postgres, server-side only):
    - `nullifiers(nullifier, action, commitment_hash)`: one row per World-verified human (issuer)
@@ -35,10 +35,10 @@ When privacy and convenience conflict, privacy wins. If you're unsure whether so
    - 0G proxy (`/api/intent`, `/api/speak`): audio and text pass to 0G and back, never stored or logged.
 5. **The payer learns only what the recipient chose to show:** a one-time address + "World-verified human" (CPay QR), or the public address on a plain QR.
 6. **Every recipient proof is bound** to `bindingDigest({sessionNonce, destination, chainId, token, amount})`. The payer verifies it before paying, always.
-7. **The AI proposes; it never holds keys, decides, or picks a destination.** 0G returns `{amount, token}` only. The destination comes only from a scanned QR or a verified claim. Deterministic policy code on the phone decides; the phone signs after: policy → (passkey check if over cap) → (verified proof for CPay QR) → **spoken confirmation**: the wearer says "confirm" + a one-time 2-digit code shown only on their OLED; deterministic code on the phone checks the transcript (never an LLM); anything else, silence or "cancel" cancels; tap fallback on the phone after 2 failed tries. Spoken replies are fixed templates. Voice is the feedback: the phone shows the same template text as a toast only when the voice starts playing (no other on-screen chatter).
+7. **The AI proposes; it never holds keys, decides, or picks a destination.** 0G returns `{amount, token}` only. The destination comes only from a scanned QR or a verified claim. Deterministic policy code on the phone decides; the phone signs after: policy → (Agent Pass if over cap) → (verified proof for CPay QR) → **spoken confirmation**: the wearer says "confirm" + a one-time 2-digit code shown only on their OLED; deterministic code on the phone checks the transcript (never an LLM); anything else, silence or "cancel" cancels; tap fallback on the phone after 2 failed tries. Spoken replies are fixed templates. Voice is the feedback: the phone shows the same template text as a toast only when the voice starts playing (no other on-screen chatter).
 8. **Private by default.** The Receive tab shows the **private** CPay QR first. The camera streams only after a deliberate trigger by the wearer (tapping **Scan** on the phone, the scan button on the glasses if fitted, or saying "yes" to the spoken **"Want to pay?"** prompt, which the phone asks once when your glasses connect and once after each payment ends, with a 5 s mic window; never a wake word or timer), stops the moment a QR is read, and at most 30 s (+3 s to re-aim after a miss). The mic records only for the spoken amount (until silence, max 8 s), the 5 s confirm window and the 5 s "Want to pay?" answer. No wake word, no always-on mic or camera.
 9. **We never mock anything in the real path.** No fake 0G decisions, payments or proofs. If 0G, World or the chain is unreachable, stop visibly (safe-stop). Test fixtures only inside tests.
-   - Allowed: World's own staging/simulator. It is World's official dev path; the real verify API still runs. Production is an env switch, never a code branch.
+   - Allowed: World's own staging/simulator and the Agent Pass **sandbox** (`AGENT_PASS_ISSUER=https://sandbox.auth.world.org`, client registered in the sandbox portal; World mocks the proofs there for the hackathon). These are World's official dev paths; the real verify APIs still run. Production is an env switch, never a code branch.
 10. **No third-party trackers, analytics, CDNs or fonts in any client** (CROPS). The browser never talks to Supabase. Models and WASM are self-hosted.
 
 If a task seems to need breaking one of these, stop and ask the human.
@@ -71,7 +71,7 @@ If a task seems to need breaking one of these, stop and ask the human.
       beep -> phone records earbud mic until silence -> /api/intent -> 0G (private mode) -> {amount, token}
         -> voice "Sure, 2 USDC"
       CPay QR -> relay -> recipient phone answers: fresh one-time address + BBS proof bound to bindingDigest -> verify
-      policy on phone (caps); over cap -> tap "Approve with passkey" -> passkey prompt re-derives this wallet -> approved for this payment only
+      policy on phone (caps); over cap -> World Agent Pass -> signed single-use approval
       OLED "PAY 2 USDC / SAY CONFIRM 47" + voice -> mic 5 s -> 0G STT -> phone code checks "confirm 47"
       phone signs with the agent wallet -> Ethereum Sepolia (CPay: USDC + gas drop to one-time address; plain: USDC to address)
         or "Pay privately": from the Railgun balance via an ERC-4337 UserOperation -> voice "Paid"
@@ -82,14 +82,14 @@ If a task seems to need breaking one of these, stop and ask the human.
 
 | Path | Owner | What | Deployed as |
 |---|---|---|---|
-| `apps/web` | teammate | Next.js PWA (Wallet / Pay / Receive / Settings; no payment history is kept, not even on the phone) + API routes: 0G proxy, bundler proxy. No database | Vercel |
+| `apps/web` | teammate | Next.js PWA (Wallet / Pay / Receive / Settings; no payment history is kept, not even on the phone) + API routes: 0G proxy, Agent Pass, bundler proxy. No database | Vercel |
 | `packages/wallet` | teammate | **On-device wallet**: passkey PRF → key derivation, agent wallet signing, policy engine + ledger, pay (direct / one-time), QR parsing | (library, browser) |
 | `packages/protocol` | teammate | sealed boxes, relay wire schema (zod), `bindingDigest`, face matching, probe/claim helpers (face + CPay QR) | (library) |
 | `packages/stealth` | teammate | ERC-5564 recipient-generated one-time addresses, pay, sweep | (library) |
 | `apps/relay` | teammate | stateless WebSocket relay | Render `cpay-relay` |
 | `apps/issuer` | teammate | World verify + nullifier store (Supabase) + BBS blind issuance | Render `cpay-issuer` |
 | `packages/credential` | teammate | BBS issue / prove / verify | (library) |
-| `packages/world` | teammate | IDKit helpers | (library) |
+| `packages/world` | teammate | IDKit helpers + Agent Pass OIDC + approval tokens | (library) |
 | `packages/zerog` | **Abinav** | 0G router client (STT, intent, TTS), one ID log line per call, safe-stop | (library) |
 | `packages/glasses-kit` | **Abinav** | ESP32-CAM firmware (camera + OLED, one board), provisioning, and the **glasses hub** (pairing + frame/OLED routing) | Render `cpay-hub` |
 | `render.yaml` | shared (each edits only their service block) | Render Blueprint | |

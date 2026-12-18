@@ -32,6 +32,7 @@ const CARDS: { tag: string; title: string; lines: string[] }[] = [
     lines: [
       "World ID: recipients prove they're a unique human. Payers learn only “a verified human”.",
       "The proof is an anonymous card kept on the recipient's phone, bound to each payment.",
+      "World Agent Pass: over your spend limit, the agent stops and asks World that it's really you.",
     ],
   },
   {

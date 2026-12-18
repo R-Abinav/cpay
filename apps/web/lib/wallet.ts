@@ -190,23 +190,11 @@ export async function recordSpend(amount: string, txHash: string): Promise<void>
 export async function loadSettings(): Promise<WalletSettings> {
   return (await w.loadSettings()) as WalletSettings;
 }
-/** Lowering a limit saves at once. Raising one (or allowing a new token) asks for your passkey first. */
+/** Raising a cap needs World Agent Pass (not wired in the PWA yet), so raises are refused here. */
 export async function saveSettings(next: WalletSettings): Promise<void> {
   const prev = await w.loadSettings();
-  if (w.settingsRaise(prev, next)) {
-    const x = currentWallet();
-    if (!x) throw new Error("Unlock your wallet first: raising a limit needs your passkey.");
-    await verifyOwner(x);
-  }
+  if (w.settingsRaise(prev, next)) throw new Error("Raising a limit needs World Agent Pass, which isn't connected yet. Lowering works.");
   await w.saveSettings(next);
-}
-
-/**
- * Over a spend cap: ask for this wallet's passkey again on this phone and check it is the same wallet.
- * Throws if cancelled, a different passkey answers, or the wallet has no passkey (local mode). Nothing is sent.
- */
-export async function verifyOwner(x: UnlockedWallet): Promise<void> {
-  await w.verifyOwner({ rpId: rpId(), address: x.address });
 }
 
 // ---------------------------------------------------------------- private (one-time) payments: pay protocol v2
@@ -370,6 +358,43 @@ export class PartialSendError extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * The Agent Pass binding for one payment: {sessionId, amount in base units, token contract, to}.
+ * Throws for anything the wallet couldn't pay (bad amount, unsupported token).
+ */
+export function approvalBinding(p: { sessionId: string; amount: string; token: string; to: string }): ApprovalBindingJson {
+  if (p.token !== "USDC") throw new Error("Agent Pass: unsupported token");
+  const base = w.toBaseUnits(p.amount) as bigint | null;
+  if (base === null) throw new Error("Agent Pass: invalid amount");
+  return { sessionId: p.sessionId, amount: base.toString(), token: chain().usdc, to: p.to };
+}
+export type ApprovalBindingJson = { sessionId: string; amount: string; token: string; to: string };
+
+/**
+ * A fresh 32-byte salt + the salted commitment to this binding. Only `bindingCommit` goes to the
+ * Agent Pass server; the binding and the salt stay on this phone for verifyApproval().
+ */
+export function approvalCommit(binding: ApprovalBindingJson): { salt: Uint8Array; bindingCommit: string } {
+  const salt = w.newApprovalSalt() as Uint8Array;
+  return { salt, bindingCommit: w.approvalBindingCommit(binding, salt) as string };
+}
+
+/**
+ * Check a World Agent Pass approval token on this phone before signing: our Ed25519 signature
+ * (NEXT_PUBLIC_AGENT_PASS_APPROVAL_PUBLIC_KEY), the commitment recomputed from exactly this binding + salt,
+ * the World account linked on this phone, not expired, jti never used here before (then marked used).
+ * Returns null if OK, else the reason.
+ */
+export async function verifyApproval(token: string, expected: ApprovalBindingJson, salt: Uint8Array, subHash: string): Promise<string | null> {
+  const r = (await w.verifyApprovalToken(token, {
+    expected,
+    salt,
+    subHash,
+    publicKey: process.env.NEXT_PUBLIC_AGENT_PASS_APPROVAL_PUBLIC_KEY || undefined,
+  })) as { ok: true } | { ok: false; reason: string };
+  return r.ok ? null : r.reason;
 }
 
 export function newConfirmCode(): number {

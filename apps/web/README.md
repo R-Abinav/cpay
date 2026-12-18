@@ -5,8 +5,8 @@ One Next.js app (webpack build), three parts:
 | Path | Runs on | What |
 |---|---|---|
 | `/receive` | recipient's phone (HTTPS) | wallet-derived stealth keys, on-device face enrolment, World ID (IDKit, Proof of Human) → BBS card, relay listener, invisible toggle, QR claim |
-| `/pay` | payer's laptop, `http://localhost:3000` | glasses hub, earbud push-to-talk, 0G intent + voice, passkey check over a cap, probe/claim, proof check, CONFIRM, Privacy X-ray |
-| `app/api/*` | payer's laptop (server) | the 0G proxy and the bundler proxy. No database. No route holds a user key: payments are signed on the phone |
+| `/pay` | payer's laptop, `http://localhost:3000` | glasses hub, earbud push-to-talk, 0G intent + voice, Agent Pass step-up, probe/claim, proof check, CONFIRM, Privacy X-ray |
+| `app/api/*` | payer's laptop (server) | the 0G proxy, Agent Pass and the bundler proxy. No database. No route holds a user key: payments are signed on the phone |
 
 Env comes from the repo-root `.env` (see `.env.example`); `next.config.ts` loads it. Extra vars this app reads:
 optional `ISSUER_BBS_PUBLIC_KEY` (pins the issuer key; else fetched from `NEXT_PUBLIC_ISSUER_URL/issuer-key`), optional `ISSUER_URL`.

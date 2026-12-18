@@ -144,9 +144,8 @@ Rejected for payments:
 - Rejected: TTS on the private key (no provider); speaking the code (a standard-mode provider would see it, and a bystander would hear it); on-device TTS (no time; roadmap).
 
 ## 15. Drop hackathon-only sponsor pieces (decided 18 Dec 2026) — current
-- **Removed:** 0G Storage episode logs, the `zg_evidence` table with `/api/evidence` and the Evidence page, the 0G receipt-signature checker, and World Agent Pass.
-- Why: each was added to meet an ETHGlobal Mumbai prize requirement, not because the product needs it. The episode log was never read back (the app had already stopped uploading it), the evidence table was proof for judges, and Agent Pass sent the user through a third-party sign-in for something the phone can check itself.
-- **Over a cap, the phone now asks for the wallet's passkey again** (`verifyOwner` in `packages/wallet`): user verification, PRF, re-derive the keys, and require the same agent wallet. Raising a cap asks too. Nothing leaves the phone, no server keeps state, and a stolen unlocked phone still can't pay over a cap without the device unlock. A local-mode wallet (no PRF passkey) can't approve over-cap payments; lower the amount or the cap instead.
+- **Removed:** 0G Storage episode logs, the `zg_evidence` table with `/api/evidence` and the Evidence page, and the 0G receipt-signature checker.
+- Why: each was added to meet an ETHGlobal Mumbai prize requirement, not because the product needs it. The episode log was never read back (the app had already stopped uploading it), and the evidence table was proof for judges.
 - 0G calls still log one line with the request ID (IDs only) and store nothing. With `zg_evidence` gone, the web app has no database at all; Supabase keeps only `nullifiers` and `glasses_units`.
-- Kept: World ID + BBS cards (the relay and every CPay QR / face proof depend on them) and the 0G router for voice. Replacing either changes how the product works, so it is a separate decision.
-- Rejected: keeping Agent Pass as an option (two approval paths to maintain and review for one job).
+- Kept: all of World ID, meaning IDKit + BBS cards (the relay and every CPay QR / face proof depend on them) and Agent Pass for over-cap approval, plus the 0G router for voice. Replacing either changes how the product works, so it is a separate decision.
+- Rejected: replacing Agent Pass with an on-phone passkey re-check. It was tried in the same PR and reverted to keep World ID in the approval step.

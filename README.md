@@ -44,7 +44,7 @@ CPay runs on **Ethereum Sepolia** (testnet) with **ERC-5564 stealth (one-time) a
 
 * **Frontend**: Next.js App Router (PWA) with client-side face recognition and QR scanning (`jsQR`).
 * **AI Brain & Voice**: **0G Private Computer** (`whisper-large-v3` for speech-to-text, `glm-5.3` / `qwen-flash` for intent extraction) inside hardware-isolated TEEs.
-* **Identity & Sybil Resistance**: **World ID** Proof of Human (IDKit 4.0) + BBS anonymous credentials. Over a spend cap, the phone asks for your passkey again (no third party).
+* **Identity & Sybil Resistance**: **World ID** Proof of Human (IDKit 4.0) + World Agent Pass (human-in-the-loop step-up) + BBS anonymous credentials.
 * **Database**: **Supabase PostgreSQL** via Prisma, server-side only. Two tables and nothing else: `nullifiers` (one row per World-verified human) and `glasses_units` (which glasses unit is paired to which anonymous phone token, hashed). The web app itself has no database.
 * **Settlement & Privacy**: **Ethereum Sepolia**, phone-signed transfers, one-time stealth addresses (`ERC-5564`).
 

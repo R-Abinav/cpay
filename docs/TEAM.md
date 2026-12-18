@@ -1,6 +1,6 @@
 # Team plan
 
-> **Historical (ETHGlobal Mumbai, Nov 2026).** Since then 0G Storage episodes, the `zg_evidence` table and World Agent Pass were removed; see `docs/DECISIONS.md` §15.
+> **Historical (ETHGlobal Mumbai, Nov 2026).** Since then 0G Storage episodes and the `zg_evidence` table were removed; see `docs/DECISIONS.md` §15.
 
 Two humans, each running Claude Code (with parallel agents if useful). **Our deadline: Fri 6 Nov, 23:59 IST, fully submitted.**
 

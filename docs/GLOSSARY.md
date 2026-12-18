@@ -4,7 +4,7 @@
 - **IDKit**: World's SDK for requesting a World ID proof in an app. Version 4 needs an RP signature from our backend.
 - **Nullifier**: an anonymous "already used" stamp derived from (person, app, action). The same person + action always gives the same value, so we can reject a second enrolment without knowing who it is. Different apps see different values.
 - **Signal**: data bound into a World ID proof. We use `hash(BBS commitment)` so the proof only works for that credential request.
-- **Passkey check (over a cap)**: before the agent spends above a cap, or before a cap is raised, the phone asks for the wallet's passkey again (user verification) and checks it re-derives the same agent wallet (`verifyOwner`). On the phone only; nothing is sent.
+- **Agent Pass**: World's OIDC "step-up" login. We use it as a fresh human approval before an agent spends above its cap.
 - **Issuer**: our small server. It verifies World proofs, stores nullifiers, and signs BBS cards. It has no role in payments. If it's down, existing cards still work; new users can't enrol.
 - **BBS credential ("card")**: a signature over several fields (`s` hidden, tier, epoch). From it, the holder makes fresh zero-knowledge proofs that reveal only chosen fields; two proofs can't be linked. **Blind issuance**: the issuer signs a commitment to `s` without seeing `s`, so it can't impersonate the holder.
 - **Presentation header**: data a BBS proof is bound to. For us it's the binding digest.
@@ -20,12 +20,13 @@
 - **Probe / claim**: the payer's sealed "is this you?" sent to nearby phones / the matching phone's sealed answer (proof + destination).
 - **Lite / Full mode**: Lite is a stealth address (hides the recipient). Full is Railgun (hides payer, recipient and amount).
 - **Agent runtime**: the payer-side Next.js route handlers (`app/api/*`) that call 0G (payments are signed on the phone, not here).
-- **Spend cap**: per-payment and daily limits enforced by the agent runtime. Anything over needs a passkey check on the phone.
+- **Spend cap**: per-payment and daily limits enforced by the agent runtime. Anything over needs a fresh World Agent Pass approval.
 - **Tap to scan**: the user taps Scan on the phone; the glasses camera streams until a QR is read (max 30 s). The mic then records the amount until silence. No always-on listening, no wake word.
 - **Confirm code**: a random 2-digit number shown only on the wearer's OLED for each payment. Saying "confirm" + the code approves; checked by code on the phone, never by an LLM.
 - **Template reply**: the fixed sentences the agent speaks (via 0G TTS), filled with validated numbers. Never LLM free text.
 - **Passkey / PRF**: a passkey is a WebAuthn login key kept by the phone's platform (synced via iCloud/Google). Its PRF extension returns a secret that only that passkey can produce; we derive every wallet key from it on the device.
 - **Agent wallet**: each user's own small-budget Ethereum Sepolia EOA, derived from their passkey, that the voice agent pays from. The balance is the most it can ever spend.
+- **Approval token**: Ed25519-signed, single-use token from our server after a successful World Agent Pass, bound to a salted commitment of `{sessionId, amount, token, to}` (`bindingCommit`; salt and payment stay on the phone, the server never sees them) and the user's World `sub` hash.
 - **Glasses unit**: the ESP32-CAM (camera + OLED), provisioned with one `unit_id` + `unit_secret`.
 - **Hub**: our server (`cpay-hub`) where glasses and phones meet. It pairs a unit to a phone and forwards frames and OLED text between them, storing nothing but the pairing hashes.
 - **Pairing code**: the 6-character code on the OLED that links a unit to a phone (single use, 5 min).

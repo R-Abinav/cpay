@@ -19,7 +19,7 @@ Review the given diff (default: `git diff main...HEAD`) and check:
 9. **Mocks/fallbacks in the real path**: fake 0G answers, proofs or payments outside tests; a fallback that guesses intent.
 10. **Trackers/CDNs**: analytics, third-party scripts/fonts/models; Supabase SDK or keys in the browser.
 11. **Secrets**: keys in code, secrets in `NEXT_PUBLIC_*`, `.env` committed.
-12. **Over-cap approval**: an over-cap payment (or a cap raise) that goes ahead without the passkey re-check (`verifyOwner`) on the phone, an approval reused for a different `{to, amount, token}`, or any part of it sent to a server.
+12. **Agent Pass**: approvals not single-use, not bound to `{sessionId, amount, token, to}`, or not checked against the linked `sub` hash; anything persisted server-side.
 13. **0G log lines**: a 0G log line or response containing audio, transcript, intent text, addresses, IPs or ticket IDs.
 14. **TTS input**: anything other than fixed `replyText` templates sent to `/audio/speech`.
 

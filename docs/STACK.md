@@ -9,7 +9,7 @@ Boring, well-documented tools; no contracts; every user key on the phone.
 | Language / repo | TypeScript (ESM, strict), pnpm 12 workspaces, Node 22+, vitest, zod | root |
 | App | Next.js (App Router, webpack build) + React + Tailwind, **installable PWA** | `apps/web` |
 | On-device wallet | WebAuthn passkey **PRF** → HKDF (`@noble/hashes`) → keys; `viem` local account signs; IndexedDB + WebCrypto for storage | `packages/wallet` |
-| Server API | Next route handlers (0G proxy, bundler proxy). No database | `apps/web/app/api` |
+| Server API | Next route handlers (0G proxy, Agent Pass, bundler proxy). No database | `apps/web/app/api` |
 | Glasses hub | Node + `ws` | `packages/glasses-kit/hub` |
 | Relay | Node + `ws`, in memory | `apps/relay` |
 | Issuer | Hono on Node | `apps/issuer` |
@@ -82,15 +82,16 @@ No timestamps on `nullifiers` or `glasses_units` (they'd only add linkable metad
 |---|---|---|
 | `POST /api/intent` | audio → 0G STT → intent → `{amount, token}` or refusal, + evidence | needs a valid hub ticket; rate-limited per ticket; never logs or stores audio/text |
 | `POST /api/speak` | template id + numbers → 0G TTS → mp3 | text must be a `replyText()` template |
+| `GET /api/agent-pass/start`, `/callback`, `/status` | World Agent Pass OIDC (`link` / `approve`) → signed approval token | client secret + approval key server-side |
 | `GET /api/health` | keep-alive | |
 
-Server keys here are **ours**, never a user's: 0G router key (credits), Pimlico key, hub ticket secret.
+Server keys here are **ours**, never a user's: 0G router key (credits), Agent Pass client secret, Agent Pass approval signing key, Pimlico key, hub ticket secret.
 
 ## Agent wallet (per user, on the phone)
 
 - A plain Sepolia EOA derived from the user's passkey (`cpay/v1/agent-wallet`). Signed on the phone with `viem`.
 - The user funds it with a small budget. **The balance is the hard ceiling.** The user's main wallet never connects.
-- Caps are off-chain, in `packages/wallet` on the phone: per-payment, daily, token allow-list, balance; over a cap → the phone asks for the passkey again (`verifyOwner`), for that one payment.
+- Caps are off-chain, in `packages/wallet` on the phone: per-payment, daily, token allow-list, balance; over a cap → Agent Pass approval token.
 - Roadmap: a smart account with on-chain session-key limits (ERC-4337/7710), so caps hold even if the app is modified.
 
 ## Contracts: none, on purpose
@@ -117,7 +118,7 @@ See `.env.example` for the full list with comments. Summary:
 
 | Service | Secrets | Public / config |
 |---|---|---|
-| `cpay-web` | `ZG_ROUTER_API_KEY`, `ZG_TTS_API_KEY`, `PIMLICO_API_KEY`, `HUB_TICKET_SECRET` | `ZG_*` models/modes, all `NEXT_PUBLIC_*` |
+| `cpay-web` | `ZG_ROUTER_API_KEY`, `ZG_TTS_API_KEY`, `AGENT_PASS_CLIENT_SECRET`, `AGENT_PASS_APPROVAL_SECRET_KEY`, `PIMLICO_API_KEY`, `HUB_TICKET_SECRET` | `ZG_*` models/modes, `AGENT_PASS_ISSUER/CLIENT_ID/REDIRECT_URI/ACR`, all `NEXT_PUBLIC_*` |
 | `cpay-hub` | `HUB_TICKET_SECRET`, `DATABASE_URL` | `HUB_PORT`, `HUB_ALLOWED_ORIGINS` |
 | `cpay-relay` | — | `RELAY_PORT` |
 | `cpay-issuer` | `WORLD_RP_SIGNING_KEY`, `ISSUER_BBS_SECRET_KEY`, `DATABASE_URL` | `WORLD_RP_ID`, `WORLD_ENVIRONMENT`, `WORLD_ENVIRONMENTS` (optional, e.g. `production,staging`), `WORLD_ACTION`, `ISSUER_ALLOWED_ORIGINS` |

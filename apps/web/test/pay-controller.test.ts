@@ -43,8 +43,11 @@ vi.mock("../lib/zg-client.js", async (orig) => ({
   intentFromAudio: vi.fn(),
 }));
 vi.mock("../lib/frame-qr.js", () => ({ decodeQrFromJpeg: vi.fn(), frameBlob: vi.fn() }));
+vi.mock("../lib/agent-pass-client.js", () => ({ linkedSubHash: vi.fn(), openApprovalWindow: vi.fn(), runAgentPass: vi.fn() }));
 vi.mock("../lib/railgun.js", () => ({ canPayPrivately: vi.fn(), getRailgun: vi.fn(), refreshPrivate: vi.fn() }));
 vi.mock("../lib/wallet.js", () => ({
+  approvalBinding: vi.fn(),
+  approvalCommit: vi.fn(),
   evaluatePolicy: vi.fn(),
   matchConfirm: vi.fn(),
   newConfirmCode: vi.fn(() => 47),
@@ -54,7 +57,7 @@ vi.mock("../lib/wallet.js", () => ({
   toBaseUnits: vi.fn(),
   txUrl: vi.fn((h: string) => `https://x/tx/${h}`),
   unsupportedWhy: vi.fn(),
-  verifyOwner: vi.fn(),
+  verifyApproval: vi.fn(),
 }));
 vi.mock("../app/pay/private-flow.js", () => ({
   PrivateFlow: class {

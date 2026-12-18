@@ -1,23 +1,10 @@
 // Local-mode wallet lifecycle in Node (no WebAuthn here, so createWallet falls back to "local").
 // The passkey/PRF path needs a real browser + authenticator and is tested by hand on the phone.
 import "fake-indexeddb/auto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
-import { privateKeyToAccount } from "viem/accounts";
-import {
-  createWallet,
-  currentWallet,
-  deriveKeys,
-  exportBackup,
-  forgetWallet,
-  hasWallet,
-  importBackup,
-  lock,
-  prfSupported,
-  unlock,
-  verifyOwner,
-} from "../src/index.js";
-import { _resetStorageForTests, kvSet } from "../src/storage.js";
+import { createWallet, currentWallet, exportBackup, forgetWallet, hasWallet, importBackup, lock, prfSupported, unlock } from "../src/index.js";
+import { _resetStorageForTests } from "../src/storage.js";
 
 describe("wallet (local mode)", () => {
   beforeEach(async () => {
@@ -67,65 +54,5 @@ describe("wallet (local mode)", () => {
   it("refuses a short passphrase", async () => {
     await createWallet({ rpId: "localhost" });
     await expect(exportBackup("short")).rejects.toThrow();
-  });
-
-  it("verifyOwner refuses a local-mode wallet: there is no passkey to ask", async () => {
-    const w = await createWallet({ rpId: "localhost" });
-    await expect(verifyOwner({ rpId: "localhost", address: w.address })).rejects.toThrow(/local mode/);
-  });
-});
-
-// verifyOwner in passkey mode, with a stand-in authenticator: TEST FIXTURE ONLY. It returns a fixed PRF
-// output, so this checks our side (prompt options, same-wallet check, session untouched), not WebAuthn itself.
-describe("verifyOwner (passkey mode)", () => {
-  const PRF = new Uint8Array(32).fill(9);
-  let asked: CredentialRequestOptions[];
-
-  function fakeAuthenticator(prf: Uint8Array | null) {
-    asked = [];
-    Object.defineProperty(globalThis, "PublicKeyCredential", { configurable: true, value: class {} });
-    Object.defineProperty(globalThis, "navigator", {
-      configurable: true,
-      value: {
-        credentials: {
-          get: async (o: CredentialRequestOptions) => {
-            asked.push(o);
-            return { getClientExtensionResults: () => ({ prf: prf ? { results: { first: prf.slice().buffer } } : {} }) };
-          },
-        },
-      },
-    });
-  }
-
-  beforeEach(async () => {
-    await _resetStorageForTests();
-    globalThis.indexedDB = new IDBFactory();
-    lock();
-    await kvSet("wallet.mode", "passkey");
-    await kvSet("wallet.credentialId", "AQID");
-  });
-  afterEach(() => {
-    Reflect.deleteProperty(globalThis, "navigator");
-    Reflect.deleteProperty(globalThis, "PublicKeyCredential");
-  });
-
-  const ownerAddress = () => privateKeyToAccount(deriveKeys(PRF.slice()).agentPrivateKey).address;
-
-  it("passes when the passkey re-derives the same wallet, asking with user verification", async () => {
-    fakeAuthenticator(PRF);
-    await expect(verifyOwner({ rpId: "localhost", address: ownerAddress().toLowerCase() })).resolves.toBeUndefined();
-    expect(asked).toHaveLength(1);
-    expect(asked[0]!.publicKey!.userVerification).toBe("required");
-    expect(currentWallet()).toBeNull(); // a check, not an unlock: the session is left as it was
-  });
-
-  it("fails when a different passkey answers", async () => {
-    fakeAuthenticator(new Uint8Array(32).fill(1));
-    await expect(verifyOwner({ rpId: "localhost", address: ownerAddress() })).rejects.toThrow(/different passkey/);
-  });
-
-  it("fails when the passkey returns no PRF output", async () => {
-    fakeAuthenticator(null);
-    await expect(verifyOwner({ rpId: "localhost", address: ownerAddress() })).rejects.toThrow(/no PRF/);
   });
 });

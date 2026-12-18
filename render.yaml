@@ -138,6 +138,19 @@ services:
         sync: false # e.g. https://cpay-issuer.onrender.com
       - key: ISSUER_BBS_PUBLIC_KEY
         sync: false
+      # World Agent Pass
+      - key: AGENT_PASS_ISSUER
+        sync: false
+      - key: AGENT_PASS_CLIENT_ID
+        sync: false
+      - key: AGENT_PASS_CLIENT_SECRET
+        sync: false # secret
+      - key: AGENT_PASS_REDIRECT_URI
+        sync: false
+      - key: AGENT_PASS_ACR
+        sync: false
+      - key: AGENT_PASS_APPROVAL_SECRET_KEY
+        sync: false # secret
       - key: AGENT_PAYMENT_CAP_USDC
         sync: false
       - key: AGENT_DAILY_CAP_USDC
@@ -183,6 +196,8 @@ services:
       - key: NEXT_PUBLIC_AGENT_PAYMENT_CAP_USDC
         sync: false
       - key: NEXT_PUBLIC_AGENT_DAILY_CAP_USDC
+        sync: false
+      - key: NEXT_PUBLIC_AGENT_PASS_APPROVAL_PUBLIC_KEY
         sync: false
       - key: NEXT_PUBLIC_FACE_MATCH_THRESHOLD
         sync: false

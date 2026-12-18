@@ -281,7 +281,7 @@ export interface PayOneTimeParams extends ChainOpts {
 
 /**
  * Token transfer + ETH gas drop to a one-time address, both signed by the agent wallet on this phone.
- * Policy, the passkey check over a cap and the spoken confirm must already have passed. Throws on a wrong chain or a revert.
+ * Policy, Agent Pass and the spoken confirm must already have passed. Throws on a wrong chain or a revert.
  */
 export async function payOneTime(p: PayOneTimeParams): Promise<PayResult> {
   if (!isAddress(p.destination)) throw new Error("wallet: bad destination");

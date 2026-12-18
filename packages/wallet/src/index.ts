@@ -9,7 +9,6 @@ export {
   createWallet,
   unlock,
   restoreWallet,
-  verifyOwner,
   lock,
   currentWallet,
   prfSupported,
@@ -62,3 +61,14 @@ export {
   payOneTime,
 } from "./onetime.js";
 export { type AnswerQuoteParams, type Claim2Check, type VerifyClaim2Params, answerQuote, relayHelloProof, verifyClaim2 } from "./quote.js";
+export {
+  type ApprovalBinding,
+  type ApprovalPayload,
+  type ApprovalCheck,
+  type JtiStore,
+  verifyApprovalToken,
+  signApprovalToken,
+  approvalBindingCommit,
+  newApprovalSalt,
+  approvalPublicKey,
+} from "./approval.js";

@@ -2,7 +2,7 @@
 
 ```
 phone (PWA) ──https──> Vercel  apps/web  (pages + /api/intent /api/speak /api/transcribe /api/bundler
-     │                                    /api/bundler /api/status)
+     │                                    /api/agent-pass/* /api/bundler /api/status)
      │
      ├──wss──> hub.<domain>       ┐
      ├──wss──> relay.<domain>     │  EC2: Caddy (Let's Encrypt, ports 80/443 only)
@@ -22,7 +22,7 @@ URLs, and every secret you already have in the root `.env`. Pick the names first
 
 | What | Example | Used as |
 |---|---|---|
-| Vercel production domain | `https://cpay.vercel.app` | `WEB_ORIGIN`, passkey RP ID |
+| Vercel production domain | `https://cpay.vercel.app` | `WEB_ORIGIN`, passkey RP ID, Agent Pass redirect |
 | Backend domain | `example.org` | `CPAY_DOMAIN` -> `hub.` / `relay.` / `issuer.` / `artifacts.example.org` |
 
 **The passkey RP ID is permanent.** Passkeys are bound to the Vercel domain. Choose the production domain
@@ -114,6 +114,8 @@ Server only (never `NEXT_PUBLIC_`):
 | `ZG_ROUTER_BASE_URL`, `ZG_ROUTER_API_KEY`, `ZG_TRUST_MODE`, `ZG_STT_MODEL`, `ZG_STT_TRUST_MODE`, `ZG_INTENT_MODEL`, `ZG_INTENT_TRUST_MODE`, `ZG_TTS_API_KEY`, `ZG_TTS_MODEL`, `ZG_TTS_VOICE`, `ZG_TTS_TRUST_MODE`, `ZG_TTS_FORMAT`, `ZG_VERIFY_TEE`, `ZG_TIMEOUT_MS`, `ZG_RATE_LIMIT_PER_MIN` | as in your root `.env` |
 | `ISSUER_URL` | `https://issuer.example.org` |
 | `ISSUER_BBS_PUBLIC_KEY` | issuer public key (optional; else fetched from `ISSUER_URL`) |
+| `AGENT_PASS_ISSUER`, `AGENT_PASS_CLIENT_ID`, `AGENT_PASS_CLIENT_SECRET`, `AGENT_PASS_ACR`, `AGENT_PASS_APPROVAL_SECRET_KEY`, `AGENT_PASS_APPROVAL_TTL_SECONDS` | as in your root `.env` (sandbox issuer for the hackathon) |
+| `AGENT_PASS_REDIRECT_URI` | `https://<vercel-domain>/api/agent-pass/callback` (also register it for the client in the World portal) |
 | `AGENT_PAYMENT_CAP_USDC`, `AGENT_DAILY_CAP_USDC`, `AGENT_ALLOWED_TOKENS` | as in your root `.env` |
 | `PIMLICO_API_KEY` | Pimlico key (bundler proxy) |
 | `BUNDLER_ALLOWED_ORIGINS` | `https://<vercel-domain>` |
@@ -131,7 +133,7 @@ Browser (inlined at build; public by design, never a secret):
 | `NEXT_PUBLIC_ISSUER_BBS_PUBLIC_KEY` | issuer public key |
 | `NEXT_PUBLIC_WORLD_APP_ID`, `NEXT_PUBLIC_WORLD_ACTION`, `NEXT_PUBLIC_WORLD_ENVIRONMENT`, `NEXT_PUBLIC_WORLD_ENVIRONMENTS` (e.g. `production,staging`, same as the issuer's `WORLD_ENVIRONMENTS`), `NEXT_PUBLIC_REQUIRED_TIER` (`orb,staging` while testing with the World simulator; `orb` only in production) | as in your root `.env` (`WORLD_ACTION` must match the issuer) |
 | `NEXT_PUBLIC_CHAIN_ID`, `NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_EXPLORER_URL`, `NEXT_PUBLIC_USDC_ADDRESS`, `NEXT_PUBLIC_WETH_ADDRESS`, `NEXT_PUBLIC_RAILGUN_ADDRESS`, `NEXT_PUBLIC_GAS_DROP_WEI` | as in your root `.env` |
-| `NEXT_PUBLIC_AGENT_PAYMENT_CAP_USDC`, `NEXT_PUBLIC_AGENT_DAILY_CAP_USDC`, `NEXT_PUBLIC_DEFAULT_PAYMENT_CAP_USDC`, `NEXT_PUBLIC_DEFAULT_DAILY_CAP_USDC`, `NEXT_PUBLIC_ALLOWED_TOKENS`, `NEXT_PUBLIC_FACE_MATCH_THRESHOLD`, `NEXT_PUBLIC_CLAIM_TIMEOUT_MS` | as in your root `.env` |
+| `NEXT_PUBLIC_AGENT_PAYMENT_CAP_USDC`, `NEXT_PUBLIC_AGENT_DAILY_CAP_USDC`, `NEXT_PUBLIC_DEFAULT_PAYMENT_CAP_USDC`, `NEXT_PUBLIC_DEFAULT_DAILY_CAP_USDC`, `NEXT_PUBLIC_ALLOWED_TOKENS`, `NEXT_PUBLIC_AGENT_PASS_APPROVAL_PUBLIC_KEY`, `NEXT_PUBLIC_FACE_MATCH_THRESHOLD`, `NEXT_PUBLIC_CLAIM_TIMEOUT_MS` | as in your root `.env` |
 
 Do not set `NODE_ENV`: Vercel runs builds and functions with `NODE_ENV=production`, which makes the 0G
 routes require a hub ticket.
@@ -174,14 +176,20 @@ curl -s https://<vercel-domain>/api/status
 Then on the phone, on the production domain only:
 1. Onboarding: create the passkey (the prompt shows `<vercel-domain>`), World verify (issuer), card stored.
 2. Settings -> pair glasses: the OLED code links the unit (hub writes `glasses_units`); Pay unlocks while the glasses are online.
-3. Pay once end to end. The function log shows one `[0g] kind=… requestId=…` line per 0G call (nothing is stored).
-4. An over-cap payment: the phone asks for your passkey again, then the spoken confirm runs.
+3. Pay once end to end. Evidence page lists the 0G request IDs **as stored** (if it says not stored, the
+   Prisma engine was not found: check the function log for `evidence DB unavailable`).
+4. An over-cap payment through World Agent Pass (start -> World App -> callback -> status). See the risk below.
 
-### Known limit on Vercel: in-memory state
+### Known risk on Vercel: in-memory state
 
-The per-ticket 0G rate limit and the bundler rate limit live in process memory (by design: nothing
-persisted). On Vercel a request can land on a different instance, so the limits are per instance, not
-global.
+Agent Pass attempts (`packages/world/src/agent-pass.ts`), the per-ticket 0G rate limit and the bundler
+rate limit live in process memory (by design: nothing persisted). On Render that was one long-running
+process. On Vercel, all our API routes have the same config so they are bundled into one function, and
+Fluid compute reuses warm instances, so one demo user normally hits one instance. Vercel does not
+guarantee it, though: if a callback lands on a different instance, Agent Pass answers "unknown or expired
+attempt". Test step 8.4 right after deploying. If it fails, the fallback is to retry (a warm instance
+usually serves it); the real fix is a shared store, which would need a privacy review (it must hold only
+the salted commitment and the attempt id).
 
 ## Privacy checklist (before the demo)
 

@@ -32,7 +32,7 @@ describe("payStatus", () => {
       { s: "PAID", recipient: r, intent, txHash: "0x1" },
       { s: "CANCELLED", reason: "Stopped" },
       { s: "CANCELLED", reason: "Cancelled by voice" },
-      { s: "CANCELLED", reason: "Approval denied (passkey prompt was cancelled)" },
+      { s: "CANCELLED", reason: "Approval denied (World not linked)" },
       { s: "CANCELLED", reason: "Glasses disconnected" },
       { s: "FAILED", reason: "Payment failed: insufficient funds" },
       { s: "FAILED", reason: "Payment unconfirmed: timed out", maybeSent: true },

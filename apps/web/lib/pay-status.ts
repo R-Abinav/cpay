@@ -62,7 +62,7 @@ export function payStatus(st: PayState, o: StatusOpts): string {
     case "POLICY":
       return "Checking your spend limits…";
     case "NEEDS_APPROVAL":
-      return "Over your limit: approve with your passkey to continue, or Stop.";
+      return "Over your limit: approve with World to continue, or Stop.";
     case "CONFIRMING":
       return st.phase === "tap"
         ? "Tap Confirm to pay, or Stop to cancel."
